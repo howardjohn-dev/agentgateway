@@ -115,7 +115,7 @@ schema = [
     "agent-tls/schema",
     "schemars",
 ]
-test-helpers = ["dep:wiremock", "agent-cel-runtime/test-helpers"]
+test-helpers = ["agent-cel-runtime/test-helpers"]
 internal_benches = [
     "agent-discovery/internal_benches",
     "agent-policy-authorization/internal_benches",
@@ -269,7 +269,6 @@ x509-parser.workspace = true
 zstd.workspace = true
 reqwest.workspace = true
 websocket-sans-io.workspace = true
-wiremock = { workspace = true, optional = true }
 
 # Windows only dependencies
 [target.'cfg(target_family = "windows")'.dependencies]
