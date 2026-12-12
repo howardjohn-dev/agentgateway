@@ -33,7 +33,6 @@ func TestDependencies(t *testing.T) {
 			entrypoint: "cmd/agentgateway",
 			tag:        "agent",
 			denied: []string{
-				`^helm\.sh/helm/v4`,
 				`^sigs\.k8s\.io/controller-runtime`,
 				`^testing$`,
 				`^k8s\.io/client-go/(kubernetes|discovery)(/|$)`,
@@ -96,7 +95,7 @@ func TestDependencies(t *testing.T) {
 		all, err := getDependencies(testutils.ControllerRootDirectory()+"/...", "integ,e2e,conformance", true)
 		assert.NoError(t, err)
 		for _, dep := range all {
-			if strings.HasPrefix(dep, "istio.io/istio/") {
+			if strings.HasPrefix(dep, "istio.io/istio/") || strings.HasPrefix(dep, "helm.sh/helm/") {
 				t.Fatalf("illegal dependency: %v", dep)
 			}
 		}
