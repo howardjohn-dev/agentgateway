@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -150,26 +151,32 @@ func run(cmd *cobra.Command, f *flags) error {
 }
 
 func (c *collector) collect(ctx context.Context) {
-	sv, err := c.client.Discovery().ServerVersion()
-	c.addErr(err, "get server version")
+	var sv *version.Info
+	data, err := c.client.RawRESTClient().Get().AbsPath("/version").SetHeader("Accept", "application/json").DoRaw(ctx)
+	if c.addErr(err, "get server version") {
+		c.addErr(json.Unmarshal(data, &sv), "decode server version")
+	}
 	versions, _ := yaml.Marshal(struct {
 		Agctl      *pkgversion.VersionInfo `json:"agctl"`
 		Kubernetes *version.Info           `json:"kubernetes,omitempty"`
 	}{pkgversion.Info(), sv})
 	c.writeFile("version.yaml", versions)
 
-	// Partial results are returned when some API groups are unavailable.
-	resources, err := c.client.Discovery().ServerPreferredResources()
-	c.addErr(err, "discover resources")
-
+	// A resource may only exist in a non-preferred version.
+	seen := sets.New[schema.GroupResource]()
 	g := c.group()
-	for _, list := range resources {
+	for _, list := range c.discover(ctx) {
 		gv, err := schema.ParseGroupVersion(list.GroupVersion)
 		if err != nil {
 			continue
 		}
 		for _, r := range list.APIResources {
-			if strings.Contains(r.Name, "/") || !slices.Contains(r.Verbs, "list") {
+			gvr := gv.WithResource(r.Name)
+			if strings.Contains(r.Name, "/") || seen.Has(gvr.GroupResource()) {
+				continue
+			}
+			seen.Insert(gvr.GroupResource())
+			if !slices.Contains(r.Verbs, "list") {
 				continue
 			}
 			ours := slices.ContainsFunc(r.Categories, func(c string) bool { return strings.Contains(c, "agentgateway") })
@@ -178,7 +185,7 @@ func (c *collector) collect(ctx context.Context) {
 			}
 			for _, ns := range c.listNamespaces(r.Namespaced) {
 				g.Go(func() error {
-					c.addObjects(c.list(ctx, gv.WithResource(r.Name), ns, ""))
+					c.addObjects(c.list(ctx, gvr, ns, ""))
 					return nil
 				})
 			}

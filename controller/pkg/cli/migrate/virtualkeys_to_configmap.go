@@ -102,30 +102,25 @@ func runVirtualkeysToConfigMap(ctx context.Context, out, status io.Writer, kubeC
 }
 
 // virtualkeysDiscoverGVRs returns every namespaced resource served under virtualkeysAPIGroup, across all its versions.
-func virtualkeysDiscoverGVRs(kubeClient kubeutil.CLIClient) ([]schema.GroupVersionResource, error) {
-	groups, err := kubeClient.Discovery().ServerGroups()
-	if err != nil {
-		return nil, fmt.Errorf("failed to discover API groups: %w", err)
+func virtualkeysDiscoverGVRs(ctx context.Context, kubeClient kubeutil.CLIClient) ([]schema.GroupVersionResource, error) {
+	rc := kubeClient.RawRESTClient()
+	var group metav1.APIGroup
+	err := rc.Get().AbsPath("/apis", virtualkeysAPIGroup).Do(ctx).Into(&group)
+	if apierrors.IsNotFound(err) {
+		return nil, nil
 	}
-
+	if err != nil {
+		return nil, fmt.Errorf("failed to discover %s: %w", virtualkeysAPIGroup, err)
+	}
 	var gvrs []schema.GroupVersionResource
-	for _, group := range groups.Groups {
-		if group.Name != virtualkeysAPIGroup {
-			continue
+	for _, v := range group.Versions {
+		gv := schema.GroupVersion{Group: virtualkeysAPIGroup, Version: v.Version}
+		var resources metav1.APIResourceList
+		if err := rc.Get().AbsPath("/apis", gv.Group, gv.Version).Do(ctx).Into(&resources); err != nil {
+			return nil, fmt.Errorf("failed to discover resources for %s: %w", gv, err)
 		}
-		for _, v := range group.Versions {
-			gv, err := schema.ParseGroupVersion(v.GroupVersion)
-			if err != nil {
-				return nil, fmt.Errorf("invalid group version %q: %w", v.GroupVersion, err)
-			}
-			resources, err := kubeClient.Discovery().ServerResourcesForGroupVersion(v.GroupVersion)
-			if err != nil {
-				return nil, fmt.Errorf("failed to discover resources for %s: %w", v.GroupVersion, err)
-			}
-			for _, r := range resources.APIResources {
-				if !r.Namespaced || strings.Contains(r.Name, "/") { // skip cluster-scoped resources and subresources
-					continue
-				}
+		for _, r := range resources.APIResources {
+			if r.Namespaced && !strings.Contains(r.Name, "/") {
 				gvrs = append(gvrs, gv.WithResource(r.Name))
 			}
 		}
@@ -134,7 +129,7 @@ func virtualkeysDiscoverGVRs(kubeClient kubeutil.CLIClient) ([]schema.GroupVersi
 }
 
 func virtualkeysLoadCandidates(ctx context.Context, kubeClient kubeutil.CLIClient, namespace, name string) ([]virtualkeysCandidate, error) {
-	gvrs, err := virtualkeysDiscoverGVRs(kubeClient)
+	gvrs, err := virtualkeysDiscoverGVRs(ctx, kubeClient)
 	if err != nil {
 		return nil, err
 	}

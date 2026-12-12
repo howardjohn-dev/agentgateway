@@ -13,7 +13,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/client-go/discovery"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	"k8s.io/client-go/tools/portforward"
@@ -28,7 +28,7 @@ const defaultLocalAddress = "localhost"
 
 type CLIClient interface {
 	kube.ClientGetter
-	Discovery() discovery.DiscoveryInterface
+	RawRESTClient() rest.Interface
 	AgentgatewayRequest(ctx context.Context, podName, podNamespace, method, path string, port int) ([]byte, error)
 	NewPortForwarder(podName, namespace, localAddress string, localPort, podPort int) (PortForwarder, error)
 }
@@ -44,8 +44,8 @@ type PortForwarder interface {
 type client struct {
 	kube.Client
 	restConfig *rest.Config
-	discovery  discovery.DiscoveryInterface
-	http       *http.Client
+
+	http *http.Client
 }
 
 func NewRegistry() *kube.Registry {
@@ -58,7 +58,7 @@ func NewRegistry() *kube.Registry {
 	kube.Register[appsv1.ReplicaSet, appsv1.ReplicaSetList](reg, appsv1.SchemeGroupVersion.WithResource("replicasets"))
 	kube.Register[appsv1.StatefulSet, appsv1.StatefulSetList](reg, appsv1.SchemeGroupVersion.WithResource("statefulsets"))
 	kube.Register[appsv1.DaemonSet, appsv1.DaemonSetList](reg, appsv1.SchemeGroupVersion.WithResource("daemonsets"))
-	kube.Register[gwv1.Gateway, gwv1.GatewayList](reg, gwv1.SchemeGroupVersion.WithResource("gateways"))
+	kube.Register[gwv1.Gateway, gwv1.GatewayList](reg, schema.GroupVersion(gwv1.GroupVersion).WithResource("gateways"))
 	reg.Scheme.AddKnownTypes(corev1.SchemeGroupVersion, &corev1.PodLogOptions{})
 	return reg
 }
@@ -80,14 +80,8 @@ func NewCLIClient() (CLIClient, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to build Kubernetes client: %w", err)
 	}
-	disc, err := discovery.NewDiscoveryClientForConfig(restConfig)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build discovery client: %w", err)
-	}
-	return &client{Client: kubeClient, restConfig: restConfig, discovery: disc, http: http.DefaultClient}, nil
+	return &client{Client: kubeClient, restConfig: restConfig, http: http.DefaultClient}, nil
 }
-
-func (c *client) Discovery() discovery.DiscoveryInterface { return c.discovery }
 
 func (c *client) AgentgatewayRequest(ctx context.Context, podName, podNamespace, method, path string, port int) ([]byte, error) {
 	formatError := func(err error) error {
