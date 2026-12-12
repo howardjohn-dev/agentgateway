@@ -1,7 +1,7 @@
 mod apps;
 pub(crate) mod auth;
 pub(crate) mod dns_rebinding;
-pub(crate) mod guardrails;
+pub mod guardrails;
 mod handler;
 mod listcache;
 mod mergestream;
@@ -137,7 +137,7 @@ pub(crate) fn is_modern_version(version: &ProtocolVersion) -> bool {
 /// modern clients use `server/discover` plus per-request `_meta` instead of a
 /// session-establishing `initialize`, and have no session to subscribe/set-level on.
 /// Keep consistent with [`is_known_client_request_method`].
-pub(crate) const REMOVED_METHODS_2026_07_28: &[&str] = &[
+pub const REMOVED_METHODS_2026_07_28: &[&str] = &[
 	InitializeResultMethod::VALUE,
 	PingRequestMethod::VALUE,
 	SetLevelRequestMethod::VALUE,
@@ -410,7 +410,7 @@ impl Error {
 }
 
 // a rate-limited MCP toolcall becomes an isError result others just have the top level json RPC error
-pub(crate) async fn maybe_convert_mcp_error<T>(
+pub async fn maybe_convert_mcp_error<T>(
 	res: Result<T, ProxyError>,
 	request_protocol: crate::proxy::httpproxy::RequestProtocol,
 	req: &mut crate::http::Request,

@@ -263,7 +263,7 @@ impl From<Transport> for ConnectionConfig {
 }
 
 // Randomly shortens a duration by up to 10%.
-pub(crate) fn jittered(d: Duration) -> Duration {
+pub fn jittered(d: Duration) -> Duration {
 	d - rand::random_range(Duration::ZERO..=d / 10)
 }
 

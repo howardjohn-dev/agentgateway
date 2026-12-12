@@ -24,19 +24,11 @@ use crate::serdes::FileOrInline;
 use crate::types::agent::{BackendTrafficPolicy, SimpleBackendReference, Target};
 
 fn policy_client() -> PolicyClient {
-	PolicyClient::new(
-		crate::test_helpers::proxymock::setup_proxy_test("{}")
-			.unwrap()
-			.inputs(),
-	)
+	PolicyClient::new(crate::test_helpers::proxy_inputs())
 }
 
 fn policy_client_with_dynamic_address_filter() -> PolicyClient {
-	let mut inputs = Arc::unwrap_or_clone(
-		crate::test_helpers::proxymock::setup_proxy_test("{}")
-			.unwrap()
-			.inputs(),
-	);
+	let mut inputs = Arc::unwrap_or_clone(crate::test_helpers::proxy_inputs());
 	inputs.upstream =
 		crate::client::Client::new(&inputs.cfg.dns, None, crate::BackendConfig::default(), None);
 	PolicyClient::new(Arc::new(inputs))
@@ -214,9 +206,7 @@ fn backend_info() -> crate::http::auth::BackendInfo {
 	crate::http::auth::BackendInfo {
 		target: crate::types::agent::BackendTarget::Invalid,
 		call_target: Target::Hostname(crate::strng::new("unused"), 0),
-		inputs: crate::test_helpers::proxymock::setup_proxy_test("{}")
-			.unwrap()
-			.inputs(),
+		inputs: crate::test_helpers::proxy_inputs(),
 	}
 }
 

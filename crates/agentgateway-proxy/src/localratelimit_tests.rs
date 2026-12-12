@@ -5,14 +5,14 @@ use serde_json::json;
 use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use crate::http::{Body, Response};
-use crate::llm::custom::ProviderFormat;
-use crate::proxy::request_builder::RequestBuilder;
-use crate::test_helpers::proxymock::{
+use crate::proxymock::{
 	BIND_KEY, TestBind, basic_named_route, basic_route, custom_llm_backend, send_request_headers,
 	setup_proxy_test, simple_bind,
 };
-use crate::types::agent::SimpleBackendReference;
+use agentgateway::http::{Body, Response};
+use agentgateway::llm::custom::ProviderFormat;
+use agentgateway::proxy::request_builder::RequestBuilder;
+use agentgateway::types::agent::SimpleBackendReference;
 
 async fn upstream() -> MockServer {
 	let server = MockServer::start().await;
@@ -239,24 +239,26 @@ async fn token_usage_is_settled_per_key() {
 
 #[test]
 fn request_limits_separate_requested_models() {
-	use crate::http::localratelimit::{RateLimit, RateLimitSpec, RateLimitType};
-	use crate::proxy::policy_host::GatewayCel;
+	use agentgateway::http::localratelimit::{RateLimit, RateLimitSpec, RateLimitType};
+	use agentgateway::proxy::policy_host::GatewayCel;
 	let rl = RateLimit::try_from(RateLimitSpec {
 		max_tokens: 1,
 		tokens_per_fill: 1,
 		fill_interval: std::time::Duration::from_secs(60),
 		limit_type: RateLimitType::Requests,
 		key: Some(std::sync::Arc::new(
-			crate::cel::Expression::new_strict("llm.requestModel").unwrap(),
+			agentgateway::cel::Expression::new_strict("llm.requestModel").unwrap(),
 		)),
 	})
 	.unwrap();
 	let with_model = |model: &str| {
-		let mut req = ::http::Request::new(crate::http::Body::empty());
-		req.extensions_mut().insert(crate::cel::RequestModel {
-			request_model: model.into(),
-			original_model: model.into(),
-		});
+		let mut req = ::http::Request::new(agentgateway::http::Body::empty());
+		req
+			.extensions_mut()
+			.insert(agentgateway::cel::RequestModel {
+				request_model: model.into(),
+				original_model: model.into(),
+			});
 		req
 	};
 	let qwen = with_model("qwen3");

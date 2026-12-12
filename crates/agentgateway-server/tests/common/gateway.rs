@@ -98,9 +98,14 @@ impl AgentGateway {
 			} else {
 				None
 			};
-			let app = agentgateway_server::app::run(config, config_resource_store)
-				.await
-				.unwrap();
+			let app = agentgateway_server::app::run(
+				config,
+				config_resource_store,
+				None,
+				agentgateway_proxy::Gateway::run,
+			)
+			.await
+			.unwrap();
 
 			// Report the configured test gateway rather than whichever bind happens to
 			// appear first when the config contains multiple gateways.

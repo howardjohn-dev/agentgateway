@@ -53,12 +53,11 @@ fn count_tokens_request(model: &str) -> LLMRequest {
 }
 
 fn backend_info(host: &str) -> crate::http::auth::BackendInfo {
-	use crate::test_helpers::proxymock::setup_proxy_test;
 	use crate::types::agent::BackendTarget;
 	crate::http::auth::BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from((host, 443)),
-		inputs: setup_proxy_test("{}").unwrap().pi,
+		inputs: crate::test_helpers::proxy_inputs(),
 	}
 }
 

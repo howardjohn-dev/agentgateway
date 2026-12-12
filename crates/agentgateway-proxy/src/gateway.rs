@@ -25,23 +25,23 @@ use tokio::task::{AbortHandle, JoinSet};
 use tokio_stream::StreamExt;
 use tracing::{Instrument, debug, error, event, info, info_span, warn};
 
-use crate::http::substrate::{self, ActorIdentity, EgressTlsMode};
-use crate::management::metrics_server::MetricsService;
-use crate::proxy::{ProxyError, WaypointService, dtrace};
-use crate::store::{BindEvent, BindListeners, FrontendPolices};
-use crate::telemetry::metrics::{AdmissionLabels, TCPLabels};
-use crate::transport::BufferLimit;
-use crate::transport::linger::{LingeringClose, TrackBodyEof};
-use crate::transport::stream::{
+use agentgateway::http::substrate::{self, ActorIdentity, EgressTlsMode};
+use agentgateway::management::metrics_server::MetricsService;
+use agentgateway::proxy::{ProxyError, WaypointService, dtrace};
+use agentgateway::store::{BindEvent, BindListeners, FrontendPolices};
+use agentgateway::telemetry::metrics::{AdmissionLabels, TCPLabels};
+use agentgateway::transport::BufferLimit;
+use agentgateway::transport::linger::{LingeringClose, TrackBodyEof};
+use agentgateway::transport::stream::{
 	ConnectAuthority, ConnectHeaders, Extension, LoggingMode, Socket, TCPConnectionInfo,
 	TLSConnectionInfo,
 };
-use crate::types::agent::{
+use agentgateway::types::agent::{
 	BindKey, BindProtocol, Listener, ListenerProtocol, TransportProtocol, TunnelProtocol,
 };
-use crate::types::discovery::Service;
-use crate::types::frontend;
-use crate::{ProxyInputs, Stores, client};
+use agentgateway::types::discovery::Service;
+use agentgateway::types::frontend;
+use agentgateway::{ProxyInputs, client, store::Stores};
 
 // Every in-flight request holds this future until it completes, so its size is paid per
 // concurrent request. A larger future usually means some value is now held across an await.
@@ -86,7 +86,7 @@ impl HboneAddress {
 
 	pub fn gateway_socket_addr(
 		&self,
-		stores: &crate::store::DiscoveryStore,
+		stores: &agentgateway::store::DiscoveryStore,
 		ext: &Extension,
 	) -> anyhow::Result<SocketAddr> {
 		match self {
@@ -153,10 +153,13 @@ pub struct Gateway {
 }
 
 enum ActiveBind {
-	Task(AbortHandle, watch::Sender<Arc<crate::types::agent::Bind>>),
+	Task(
+		AbortHandle,
+		watch::Sender<Arc<agentgateway::types::agent::Bind>>,
+	),
 	PerCore(
 		watch::Sender<()>,
-		watch::Sender<Arc<crate::types::agent::Bind>>,
+		watch::Sender<Arc<agentgateway::types::agent::Bind>>,
 	),
 }
 
@@ -170,7 +173,7 @@ impl ActiveBind {
 		}
 	}
 
-	fn update(&self, bind: crate::types::agent::Bind) {
+	fn update(&self, bind: agentgateway::types::agent::Bind) {
 		let config = match self {
 			Self::Task(_, config) | Self::PerCore(_, config) => config,
 		};
@@ -179,11 +182,14 @@ impl ActiveBind {
 }
 
 impl Gateway {
-	pub fn new(pi: Arc<ProxyInputs>, drain: DrainWatcher) -> Gateway {
-		Gateway { drain, pi }
+	pub fn run(
+		pi: Arc<ProxyInputs>,
+		drain: DrainWatcher,
+	) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send + Sync>> {
+		Box::pin(Self { drain, pi }.serve())
 	}
 
-	pub async fn run(self) {
+	async fn serve(self) {
 		let drain = self.drain.clone();
 		let subdrain = self.drain.clone();
 		let mut js = JoinSet::new();
@@ -213,7 +219,7 @@ impl Gateway {
 			}
 			let (config, config_rx) = watch::channel(Arc::new(bind));
 
-			debug!("add bind {}", config.borrow().address);
+			debug!(target: "agentgateway::proxy::gateway", "add bind {}", config.borrow().address);
 			match listeners {
 				BindListeners::Single(listener) => {
 					let task = js.spawn(
@@ -224,8 +230,13 @@ impl Gateway {
 				},
 				BindListeners::Udp(sockets) => {
 					let task = js.spawn(
-						super::udpproxy::run_bind(self.pi.clone(), subdrain.clone(), bind_key.clone(), sockets)
-							.in_current_span(),
+						agentgateway::proxy::udpproxy::run_bind(
+							self.pi.clone(),
+							subdrain.clone(),
+							bind_key.clone(),
+							sockets,
+						)
+						.in_current_span(),
 					);
 					active.insert(bind_key, ActiveBind::Task(task, config));
 				},
@@ -266,14 +277,14 @@ impl Gateway {
 					handle_bind(&mut js, res);
 				}
 				Some(res) = js.join_next() => {
-					warn!("bind complete {res:?}");
+					warn!(target: "agentgateway::proxy::gateway", "bind complete {res:?}");
 				}
 				_ = &mut wait => {
-					info!("stop listening for binds; drain started");
+					info!(target: "agentgateway::proxy::gateway", "stop listening for binds; drain started");
 					while let Some(res) = js.join_next().await  {
-						info!("bind complete {res:?}");
+						info!(target: "agentgateway::proxy::gateway", "bind complete {res:?}");
 					}
-					info!("binds drained");
+					info!(target: "agentgateway::proxy::gateway", "binds drained");
 					return
 				}
 			}
@@ -283,13 +294,13 @@ impl Gateway {
 	pub(crate) async fn run_bind(
 		pi: Arc<ProxyInputs>,
 		drain: DrainWatcher,
-		bind_config: watch::Receiver<Arc<crate::types::agent::Bind>>,
+		bind_config: watch::Receiver<Arc<agentgateway::types::agent::Bind>>,
 		listener: std::net::TcpListener,
 	) -> anyhow::Result<()> {
 		let min_deadline = pi.cfg.termination_min_deadline;
 		let max_deadline = pi.cfg.termination_max_deadline;
 		let name = bind_config.borrow().key.clone();
-		let pi = if pi.cfg.threading_mode == crate::ThreadingMode::ThreadPerCore {
+		let pi = if pi.cfg.threading_mode == agentgateway::ThreadingMode::ThreadPerCore {
 			let mut pi = Arc::unwrap_or_clone(pi);
 			let client = client::Client::new_with_h2_config(
 				&pi.cfg.dns,
@@ -304,7 +315,7 @@ impl Gateway {
 			pi
 		};
 		let listener = tokio::net::TcpListener::from_std(listener)?;
-		info!(bind = name.as_str(), "started bind");
+		info!(target: "agentgateway::proxy::gateway", bind = name.as_str(), "started bind");
 		let component = format!("bind {name}");
 		let drain_observer = drain.observer();
 
@@ -354,21 +365,21 @@ impl Gateway {
 				let max_connections = policies.tcp.and_then(|tcp| tcp.max_connections);
 				let Some(connection_permit) = admission.connections.try_acquire(max_connections) else {
 					connection_shed.inc();
-					debug!(bind = ?name, src.addr = %stream.tcp().peer_addr, "downstream connection rejected: connection limit");
+					debug!(target: "agentgateway::proxy::gateway", bind = ?name, src.addr = %stream.tcp().peer_addr, "downstream connection rejected: connection limit");
 					return;
 				};
 				tokio::spawn(telemetry::connection_scope(async move {
 					let bind = bind_config.borrow().clone();
-					debug!(bind=?name, "connection started");
+					debug!(target: "agentgateway::proxy::gateway", bind=?name, "connection started");
 					tokio::select! {
 						// We took too long; shutdown now.
 						_ = force_shutdown.changed() => {
-							info!(bind=?name, "connection forcefully terminated");
+							info!(target: "agentgateway::proxy::gateway", bind=?name, "connection forcefully terminated");
 						}
 						_ = Self::handle_tunnel(name.clone(), bind.protocol, bind.tunnel_protocol, stream, pi, drain) => {}
 					}
 					drop(connection_permit);
-					debug!(bind=?name, dur=?start.elapsed(), "connection completed");
+					debug!(target: "agentgateway::proxy::gateway", bind=?name, dur=?start.elapsed(), "connection completed");
 				}));
 			};
 			let wait = drain_watch.wait_for_drain();
@@ -389,14 +400,14 @@ impl Gateway {
 						}
 						Err(e) => {
 							if is_accept_error_permanent(&e) {
-								error!(bind=?name, "fatal accept error, stopping listener: {e}");
+								error!(target: "agentgateway::proxy::gateway", bind=?name, "fatal accept error, stopping listener: {e}");
 								return;
 							}
 							if is_accept_error_per_connection(&e) {
-								debug!(bind=?name, "per-connection accept error: {e}");
+								debug!(target: "agentgateway::proxy::gateway", bind=?name, "per-connection accept error: {e}");
 								continue;
 							}
-							warn!(bind=?name, "accept error: {e}");
+							warn!(target: "agentgateway::proxy::gateway", bind=?name, "accept error: {e}");
 							let jittered = Duration::from_millis(
 								rand::rng().random_range(0..=backoff.as_millis() as u64)
 							);
@@ -477,7 +488,7 @@ impl Gateway {
 				if let Err(e) = result
 					&& warn_on_error
 				{
-					warn!(src.addr = %peer_addr, "proxy error: {e}");
+					warn!(target: "agentgateway::proxy::gateway", { src.addr = %peer_addr }, "proxy error: {e}");
 				}
 			},
 			ConnectionHandler::Tcp { listener, stream } => {
@@ -506,7 +517,7 @@ impl Gateway {
 				stream: raw_stream,
 			}),
 			BindProtocol::udp => {
-				warn!(bind=%bind_name, "stream connection cannot be served by a UDP bind");
+				warn!(target: "agentgateway::proxy::gateway", bind=%bind_name, "stream connection cannot be served by a UDP bind");
 				None
 			},
 			BindProtocol::tls => {
@@ -536,11 +547,11 @@ impl Gateway {
 				let mut buf = [0u8; AUTO_PROTOCOL_PEEK_LEN];
 				match tokio::time::timeout(to, peek_auto_protocol(&mut rewind, &mut buf)).await {
 					Err(_) => {
-						debug!(bind=%bind_name, "auto protocol detection timed out");
+						debug!(target: "agentgateway::proxy::gateway", bind=%bind_name, "auto protocol detection timed out");
 						None
 					},
 					Ok(Ok(0)) => {
-						debug!(bind=%bind_name, "auto protocol detection: connection closed before any bytes");
+						debug!(target: "agentgateway::proxy::gateway", bind=%bind_name, "auto protocol detection: connection closed before any bytes");
 						None
 					},
 					Ok(Ok(n)) => {
@@ -576,7 +587,7 @@ impl Gateway {
 						}
 					},
 					Ok(Err(e)) => {
-						debug!(bind=%bind_name, "auto protocol detection failed: {e}");
+						debug!(target: "agentgateway::proxy::gateway", bind=%bind_name, "auto protocol detection failed: {e}");
 						None
 					},
 				}
@@ -614,7 +625,7 @@ impl Gateway {
 				stream,
 			}),
 			_ => {
-				error!(
+				error!(target: "agentgateway::proxy::gateway",
 					"invalid: TLS listener protocol is neither HTTPS nor TLS: {:?}",
 					listener.protocol
 				);
@@ -678,13 +689,13 @@ impl Gateway {
 				let err =
 					Self::terminate_waypoint_hbone(bind_name, inputs, raw_stream, policies, drain).await;
 				if let Err(e) = err {
-					warn!(src.addr = %peer_addr, "hbone error: {e}");
+					warn!(target: "agentgateway::proxy::gateway", { src.addr = %peer_addr }, "hbone error: {e}");
 				}
 			},
 			TunnelProtocol::HboneGateway => {
 				let err = Self::terminate_gateway_hbone(inputs, raw_stream, policies, drain).await;
 				if let Err(e) = err {
-					warn!(src.addr = %peer_addr, "hbone error: {e}");
+					warn!(target: "agentgateway::proxy::gateway", { src.addr = %peer_addr }, "hbone error: {e}");
 				}
 			},
 			TunnelProtocol::Connect => {
@@ -711,8 +722,8 @@ impl Gateway {
 							// plaintext to read the request, so passthrough is incompatible; reject
 							// with an actionable error instead.
 							if matches!(listener.protocol, ListenerProtocol::TLS(None)) {
-								warn!(
-									src.addr = %peer_addr,
+								warn!(target: "agentgateway::proxy::gateway",
+									{ src.addr = %peer_addr },
 									"cannot serve CONNECT tunnel: listener {} is TLS passthrough (no termination); \
 									 configure TLS termination on this listener to use tunnelProtocol: Connect",
 									listener.name.listener_name,
@@ -722,7 +733,7 @@ impl Gateway {
 							tls_stream
 						},
 						Err(e) => {
-							warn!(src.addr = %peer_addr, "connect tunnel TLS termination error: {e}");
+							warn!(target: "agentgateway::proxy::gateway", { src.addr = %peer_addr }, "connect tunnel TLS termination error: {e}");
 							return;
 						},
 					}
@@ -731,7 +742,7 @@ impl Gateway {
 				};
 				let err = Self::terminate_connect_tunnel(bind_name, inputs, stream, policies, drain).await;
 				if let Err(e) = err {
-					warn!(src.addr = %peer_addr, "connect tunnel error: {e}");
+					warn!(target: "agentgateway::proxy::gateway", { src.addr = %peer_addr }, "connect tunnel error: {e}");
 				}
 			},
 			TunnelProtocol::Proxy => {
@@ -746,7 +757,7 @@ impl Gateway {
 				)
 				.await;
 				if let Err(e) = err {
-					warn!(src.addr = %peer_addr, "proxy protocol error: {e}");
+					warn!(target: "agentgateway::proxy::gateway", { src.addr = %peer_addr }, "proxy protocol error: {e}");
 				}
 			},
 		}
@@ -773,7 +784,7 @@ impl Gateway {
 				let substrate_egress_actor_resolution =
 					Self::frontend_policies_for_bind(&bind_name, &inputs).substrate_egress_actor_resolution;
 				async move {
-					let mut req = req.map(crate::http::Body::new);
+					let mut req = req.map(agentgateway::http::Body::new);
 					if let Some(buffer) = buffer {
 						req.extensions_mut().insert(BufferLimit::new(buffer));
 					}
@@ -790,7 +801,7 @@ impl Gateway {
 					// configured and well-known sensitive headers so their values are redacted in debug logs
 					// (SourceContext derives Debug and is printed via DebugExtensions) and by
 					// the CEL `source.connectHeaders.redacted()` accessor.
-					crate::http::mark_sensitive_headers(&mut req, &inputs.cfg.sensitive_headers);
+					agentgateway::http::mark_sensitive_headers(&mut req, &inputs.cfg.sensitive_headers);
 					let connect_headers = req.headers().clone();
 					let authority = match req.uri().authority() {
 						Some(authority) => authority.clone(),
@@ -845,7 +856,7 @@ impl Gateway {
 						None
 					};
 					if let Some(identity) = actor_identity.as_ref() {
-						debug!(
+						debug!(target: "agentgateway::proxy::gateway",
 							bind = %bind.key,
 							target = %target_address,
 							actor_name = %identity.actor_name,
@@ -854,14 +865,14 @@ impl Gateway {
 							"CONNECT tunnel terminated"
 						);
 					} else {
-						debug!(bind = %bind.key, target = %target_address, "CONNECT tunnel terminated");
+						debug!(target: "agentgateway::proxy::gateway", bind = %bind.key, target = %target_address, "CONNECT tunnel terminated");
 					}
 
 					tokio::task::spawn(async move {
 						let downstream = match upgrade.await {
 							Ok(u) => u,
 							Err(e) => {
-								error!("CONNECT upgrade error: {e}");
+								error!(target: "agentgateway::proxy::gateway", "CONNECT upgrade error: {e}");
 								return;
 							},
 						};
@@ -883,7 +894,7 @@ impl Gateway {
 					Ok(
 						::http::Response::builder()
 							.status(StatusCode::OK)
-							.body(crate::http::Body::empty())
+							.body(agentgateway::http::Body::empty())
 							.expect("builder with known status code should not fail"),
 					)
 				}
@@ -941,13 +952,13 @@ impl Gateway {
 		let unverified_workload = inputs
 			.stores
 			.source_workload(&inputs.cfg.network, tcp.peer_addr.ip());
-		let mut src = crate::cel::SourceContext::from_tcp_connection(
+		let mut src = agentgateway::cel::SourceContext::from_tcp_connection(
 			tcp,
 			tls.and_then(|t| t.src_identity.clone()),
 			unverified_workload,
 		);
 		src.tls_handshake = tls.and_then(|t| t.handshake.clone());
-		let mut dst = crate::cel::DestinationContext::from_tcp_connection(tcp);
+		let mut dst = agentgateway::cel::DestinationContext::from_tcp_connection(tcp);
 		dst.hostname = tls.and_then(|t| t.server_name.as_deref()).map(strng::new);
 		// Surface CONNECT tunnel headers (captured in `terminate_connect_tunnel`) on
 		// the source context so request policies can reference `source.connectHeaders`.
@@ -957,14 +968,15 @@ impl Gateway {
 			src.connect_headers = ch.0;
 		}
 		if let Some(network_authorization) = policies.network_authorization.as_ref()
-			&& let Err(e) = network_authorization.apply(&crate::cel::Executor::new_tcp(Some(&src), &dst))
+			&& let Err(e) =
+				network_authorization.apply(&agentgateway::cel::Executor::new_tcp(Some(&src), &dst))
 		{
 			anyhow::bail!("network authorization denied: {e}");
 		}
 		if let Some(authz) = policies.network_ext_authz.as_ref() {
 			authz
 				.check_network(
-					super::httpproxy::PolicyClient::new(inputs.clone()),
+					agentgateway::proxy::httpproxy::PolicyClient::new(inputs.clone()),
 					src.clone(),
 					dst.clone(),
 				)
@@ -977,7 +989,7 @@ impl Gateway {
 		let transport_metrics = inputs.metrics.clone();
 		let proxy = super::httpproxy::HTTPProxy {
 			bind_name,
-			inputs,
+			client: agentgateway::proxy::httpproxy::PolicyClient::new(inputs),
 			selected_listener: selected_listener.clone(),
 			target_address,
 		};
@@ -997,13 +1009,14 @@ impl Gateway {
 			.http
 			.as_ref()
 			.and_then(|h| h.max_connection_duration)
-			.map(crate::client::jittered);
+			.map(agentgateway::client::jittered);
 		let max_requests = policies
 			.http
 			.as_ref()
 			.and_then(|h| h.max_concurrent_requests);
-		let request_admission = proxy.inputs.admission.bind(&proxy.bind_name);
+		let request_admission = proxy.client.inputs.admission.bind(&proxy.bind_name);
 		let request_shed = proxy
+			.client
 			.inputs
 			.metrics
 			.requests_shed
@@ -1034,8 +1047,8 @@ impl Gateway {
 				// Ensure we have capacity before we allocate the large proxy future.
 				let Some(request_permit) = request_admission.requests.try_acquire(max_requests) else {
 					request_shed.inc();
-					let is_grpc = crate::http::is_grpc_request(&req);
-					debug!(bind = %proxy.bind_name, "request rejected: request limit");
+					let is_grpc = agentgateway::http::is_grpc_request(&req);
+					debug!(target: "agentgateway::proxy::gateway", bind = %proxy.bind_name, "request rejected: request limit");
 					let mut response = ProxyError::RequestLimitExceeded.into_response_with_grpc(is_grpc);
 					close_if_draining(
 						is_http1,
@@ -1051,9 +1064,9 @@ impl Gateway {
 				}
 				let req = if pending {
 					let body_pending = service_body_pending.clone();
-					req.map(|b| crate::http::Body::new(TrackBodyEof::new(b, body_pending)))
+					req.map(|b| agentgateway::http::Body::new(TrackBodyEof::new(b, body_pending)))
 				} else {
-					req.map(crate::http::Body::new)
+					req.map(agentgateway::http::Body::new)
 				};
 
 				Either::Right(async move {
@@ -1086,7 +1099,7 @@ impl Gateway {
 				match max_connection_duration {
 					Some(d) => {
 						tokio::time::sleep(d).await;
-						debug!("max connection duration reached, closing connection after next response");
+						debug!(target: "agentgateway::proxy::gateway", "max connection duration reached, closing connection after next response");
 						close_connection.store(true, Ordering::Relaxed);
 						tokio::time::sleep(MAX_CONNECTION_DURATION_GRACE).await;
 					},
@@ -1095,7 +1108,7 @@ impl Gateway {
 			};
 			tokio::pin!(max_connection_duration);
 			let mode = if let Some((serving_listener, listener_change)) = listener_drain {
-				let stores = drain_proxy.inputs.stores.clone();
+				let stores = drain_proxy.client.inputs.stores.clone();
 				let bind_name = drain_proxy.bind_name.clone();
 				let listener_key = serving_listener.key.clone();
 				tokio::select! {
@@ -1106,11 +1119,11 @@ impl Gateway {
 						serving_listener.clone(),
 						listener_change,
 					) => {
-						info!(bind=%bind_name, listener=%listener_key, "listener changed, draining downstream TLS connection");
+						info!(target: "agentgateway::proxy::gateway", bind=%bind_name, listener=%listener_key, "listener changed, draining downstream TLS connection");
 						drain::DrainMode::Graceful
 					},
 					_ = &mut max_connection_duration => {
-						debug!("connection closed: max connection duration reached");
+						debug!(target: "agentgateway::proxy::gateway", "connection closed: max connection duration reached");
 						drain::DrainMode::Graceful
 					},
 				}
@@ -1118,7 +1131,7 @@ impl Gateway {
 				tokio::select! {
 					drain = parent_drain.wait_for_drain() => drain.mode(),
 					_ = &mut max_connection_duration => {
-						debug!("connection closed: max connection duration reached");
+						debug!(target: "agentgateway::proxy::gateway", "connection closed: max connection duration reached");
 						drain::DrainMode::Graceful
 					},
 				}
@@ -1158,14 +1171,14 @@ impl Gateway {
 		if stream.ext::<ActorIdentity>().is_some()
 			&& stream.ext::<EgressTlsMode>() != Some(&EgressTlsMode::Passthrough)
 		{
-			debug!(bind=%bind_name, "actor egress denied unsupported protocol");
+			debug!(target: "agentgateway::proxy::gateway", bind=%bind_name, "actor egress denied unsupported protocol");
 			return;
 		}
 		let selected_listener = match selected_listener {
 			Some(l) => l,
 			None => {
 				let Some(bind) = inputs.stores.read_binds().bind(&bind_name) else {
-					error!("no bind found for {bind_name}");
+					error!(target: "agentgateway::proxy::gateway", "no bind found for {bind_name}");
 					return;
 				};
 				let tcp_listeners = bind
@@ -1176,16 +1189,16 @@ impl Gateway {
 				match (tcp_listeners.next(), tcp_listeners.next()) {
 					(Some(selected_listener), None) => Arc::new(selected_listener.clone()),
 					(Some(_), Some(_)) => {
-						error!(bind = %bind_name, "multiple TCP listeners configured for bind");
+						error!(target: "agentgateway::proxy::gateway", bind = %bind_name, "multiple TCP listeners configured for bind");
 						return;
 					},
 					(None, _) if bind.protocol == BindProtocol::auto => {
-						error!(bind = %bind_name, "no TCP listener configured for raw stream on AUTO bind");
+						error!(target: "agentgateway::proxy::gateway", bind = %bind_name, "no TCP listener configured for raw stream on AUTO bind");
 						return;
 					},
 					(None, _) => {
 						let Ok(selected_listener) = bind.listeners.get_exactly_one() else {
-							error!(bind = %bind_name, "no TCP listener configured for bind");
+							error!(target: "agentgateway::proxy::gateway", bind = %bind_name, "no TCP listener configured for bind");
 							return;
 						};
 						selected_listener
@@ -1198,7 +1211,7 @@ impl Gateway {
 		let unverified_workload = inputs
 			.stores
 			.source_workload(&inputs.cfg.network, tcp.peer_addr.ip());
-		let mut source = crate::cel::SourceContext::from_tcp_connection(
+		let mut source = agentgateway::cel::SourceContext::from_tcp_connection(
 			tcp,
 			tls.and_then(|tls| tls.src_identity.clone()),
 			unverified_workload,
@@ -1206,12 +1219,12 @@ impl Gateway {
 		source.tls_handshake = tls.and_then(|tls| tls.handshake.clone());
 		if let Some(headers) = stream.ext_mut().remove::<ConnectHeaders>() {
 			source.connect_headers = headers.0;
-		} else if let Some(existing) = stream.ext::<crate::cel::SourceContext>() {
+		} else if let Some(existing) = stream.ext::<agentgateway::cel::SourceContext>() {
 			source.connect_headers = existing.connect_headers.clone();
 		}
 		stream.ext_mut().insert(source);
 		let target_address = stream.target_address();
-		let proxy = super::tcpproxy::TCPProxy {
+		let proxy = agentgateway::proxy::tcpproxy::TCPProxy {
 			bind_name,
 			inputs,
 			selected_listener,
@@ -1296,7 +1309,7 @@ impl Gateway {
 			let ch = start.client_hello();
 			let sni = ch.server_name().unwrap_or_default();
 			let egress_mode = substrate::authorize_tls(
-				&super::httpproxy::PolicyClient::new(inp.clone()),
+				&agentgateway::proxy::httpproxy::PolicyClient::new(inp.clone()),
 				&mut ext,
 				sni,
 			)
@@ -1327,7 +1340,7 @@ impl Gateway {
 				},
 				Some(Ok(cfg)) => {
 					let ch = start.client_hello();
-					let mut handshake = crate::transport::tls::TlsHandshakeInfo::offered(&ch);
+					let mut handshake = agentgateway::transport::tls::TlsHandshakeInfo::offered(&ch);
 					let sni = ch.server_name().unwrap_or_default().to_owned();
 					let tokio_rustls::StartHandshake { accepted, io, .. } = start;
 					let start = tokio_rustls::StartHandshake::from_parts(accepted, Box::new(io.discard()));
@@ -1402,7 +1415,7 @@ impl Gateway {
 
 	fn apply_proxy_protocol_info(
 		raw_stream: &mut Socket,
-		pp_info: super::proxy_protocol::ProxyProtocolInfo,
+		pp_info: agentgateway::proxy::proxy_protocol::ProxyProtocolInfo,
 	) {
 		if let (Some(src_addr), Some(dst_addr)) = (pp_info.src_addr, pp_info.dst_addr) {
 			// Capture the original TCP peer before we overwrite it with the client address
@@ -1436,7 +1449,7 @@ impl Gateway {
 		let mut rewind = Socket::new_rewind(inner);
 		let pp_info = tokio::time::timeout(
 			PROXY_PROTOCOL_TIMEOUT,
-			crate::proxy::proxy_protocol::detect_proxy_protocol(&mut rewind, policy.version),
+			agentgateway::proxy::proxy_protocol::detect_proxy_protocol(&mut rewind, policy.version),
 		)
 		.await??;
 
@@ -1477,13 +1490,14 @@ impl Gateway {
 
 		let cert = ca.get_identity().await?;
 		let sc = Arc::new(cert.hbone_termination()?);
-		let tls = tokio::time::timeout(to, crate::transport::tls::accept(raw_stream, sc)).await??;
+		let tls =
+			tokio::time::timeout(to, agentgateway::transport::tls::accept(raw_stream, sc)).await??;
 
-		debug!("accepted connection");
+		debug!(target: "agentgateway::proxy::gateway", "accepted connection");
 		let cfg = inp.cfg.clone();
 		let request_handler = move |req, ext, graceful| {
 			Self::serve_waypoint_connect(bind_name.clone(), inp.clone(), req, ext, graceful)
-				.instrument(info_span!("inbound"))
+				.instrument(info_span!(target: "agentgateway::proxy::gateway", "inbound"))
 		};
 
 		let (_, force_shutdown) = watch::channel(());
@@ -1514,12 +1528,14 @@ impl Gateway {
 
 		let cert = ca.get_identity().await?;
 		let sc = Arc::new(cert.hbone_termination()?);
-		let tls = tokio::time::timeout(to, crate::transport::tls::accept(raw_stream, sc)).await??;
+		let tls =
+			tokio::time::timeout(to, agentgateway::transport::tls::accept(raw_stream, sc)).await??;
 
-		debug!("accepted connection");
+		debug!(target: "agentgateway::proxy::gateway", "accepted connection");
 		let cfg = inp.cfg.clone();
 		let request_handler = move |req, ext, graceful| {
-			Self::serve_gateway_connect(inp.clone(), req, ext, graceful).instrument(info_span!("inbound"))
+			Self::serve_gateway_connect(inp.clone(), req, ext, graceful)
+				.instrument(info_span!(target: "agentgateway::proxy::gateway", "inbound"))
 		};
 
 		let (_, force_shutdown) = watch::channel(());
@@ -1547,7 +1563,7 @@ impl Gateway {
 		let (socket_addr, svc) = match Self::setup_hbone_info(&pi, &req).await {
 			Ok(i) => i,
 			Err(e) => {
-				warn!("hbone failed: {e}");
+				warn!(target: "agentgateway::proxy::gateway", "hbone failed: {e}");
 				let _ = req
 					.send_response(build_response(StatusCode::BAD_REQUEST))
 					.await;
@@ -1561,7 +1577,7 @@ impl Gateway {
 		let is_http = !svc.port_is_tcp(socket_addr.port());
 
 		let Ok(resp) = req.send_response(build_response(StatusCode::OK)).await else {
-			warn!("failed to send response");
+			warn!(target: "agentgateway::proxy::gateway", "failed to send response");
 			return;
 		};
 		let con = agent_hbone::RWStream {
@@ -1578,7 +1594,7 @@ impl Gateway {
 	pub(crate) async fn handle_waypoint(
 		bind_name: BindKey,
 		pi: Arc<ProxyInputs>,
-		svc: Arc<crate::types::discovery::Service>,
+		svc: Arc<agentgateway::types::discovery::Service>,
 		mut socket: Socket,
 		is_http: bool,
 		drain: DrainWatcher,
@@ -1601,7 +1617,7 @@ impl Gateway {
 				// We may eventually elide the need to generate an HBONE listener at all.
 				Arc::new(Listener {
 					key: Default::default(),
-					name: crate::types::agent::ListenerName {
+					name: agentgateway::types::agent::ListenerName {
 						gateway_name: pi.cfg.xds.gateway.clone(),
 						gateway_namespace: pi.cfg.xds.namespace.clone(),
 						listener_name: strng::EMPTY,
@@ -1637,7 +1653,7 @@ impl Gateway {
 			// For waypoint TCP traffic, only sniff TLS if the service port's appProtocol is TLS
 			socket
 				.ext_mut()
-				.insert(crate::transport::stream::WaypointTLSInfo { should_sniff_tls });
+				.insert(agentgateway::transport::stream::WaypointTLSInfo { should_sniff_tls });
 
 			Self::proxy_tcp(bind_name, pi, Some(listener), socket, drain).await;
 		}
@@ -1662,12 +1678,13 @@ impl Gateway {
 
 		let (addr, svc) = match parsed_addr {
 			HboneAddress::SocketAddr(addr) => {
-				let Some(svc) = discovery
-					.services
-					.get_by_vip(&crate::types::discovery::NetworkAddress {
-						network: network.clone(),
-						address: addr.ip(),
-					})
+				let Some(svc) =
+					discovery
+						.services
+						.get_by_vip(&agentgateway::types::discovery::NetworkAddress {
+							network: network.clone(),
+							address: addr.ip(),
+						})
 				else {
 					anyhow::bail!("no service found for address {addr}");
 				};
@@ -1730,7 +1747,7 @@ impl Gateway {
 		ext: Arc<Extension>,
 		drain: DrainWatcher,
 	) {
-		debug!(?req, "received request");
+		debug!(target: "agentgateway::proxy::gateway", ?req, "received request");
 
 		let uri = req.uri();
 		let address = HboneAddress::try_from(uri)
@@ -1744,7 +1761,7 @@ impl Gateway {
 		let (hbone_addr, socket_addr) = match address {
 			Ok(address) => address,
 			Err(InboundError(error, status)) => {
-				warn!("hbone failed: {error}");
+				warn!(target: "agentgateway::proxy::gateway", "hbone failed: {error}");
 				let _ = req.send_error(build_response(status));
 				return;
 			},
@@ -1755,18 +1772,18 @@ impl Gateway {
 			if let Some(stats) = Self::stats_for_port(&pi, socket_addr.port()) {
 				return Self::serve_stats(stats, req).await;
 			}
-			warn!("no bind for {hbone_addr}");
+			warn!(target: "agentgateway::proxy::gateway", "no bind for {hbone_addr}");
 			let Ok(_) = req
 				.send_response(build_response(StatusCode::NOT_FOUND))
 				.await
 			else {
-				warn!("failed to send response");
+				warn!(target: "agentgateway::proxy::gateway", "failed to send response");
 				return;
 			};
 			return;
 		};
 		let Ok(resp) = req.send_response(build_response(StatusCode::OK)).await else {
-			warn!("failed to send response");
+			warn!(target: "agentgateway::proxy::gateway", "failed to send response");
 			return;
 		};
 		let con = agent_hbone::RWStream {
@@ -1795,7 +1812,7 @@ impl Gateway {
 	/// exposes a captured pod's own ports to the mesh. No bind, so no routes or policies apply.
 	async fn serve_stats(stats: MetricsService, req: H2Request) {
 		let Ok(resp) = req.send_response(build_response(StatusCode::OK)).await else {
-			warn!("failed to send response");
+			warn!(target: "agentgateway::proxy::gateway", "failed to send response");
 			return;
 		};
 		let con = agent_hbone::RWStream {
@@ -1804,7 +1821,7 @@ impl Gateway {
 			drain_tx: None,
 		};
 		if let Err(e) = stats.serve_connection(con).await {
-			debug!("hbone stats connection closed: {e}");
+			debug!(target: "agentgateway::proxy::gateway", "hbone stats connection closed: {e}");
 		}
 	}
 }
@@ -2034,9 +2051,9 @@ fn build_response(status: StatusCode) -> ::http::Response<()> {
 }
 
 fn find_service_by_hostname(
-	stores: &crate::store::DiscoveryStore,
+	stores: &agentgateway::store::DiscoveryStore,
 	hostname: &str,
-) -> Option<Arc<crate::types::discovery::Service>> {
+) -> Option<Arc<agentgateway::types::discovery::Service>> {
 	stores
 		.services
 		.get_by_hostname(hostname)

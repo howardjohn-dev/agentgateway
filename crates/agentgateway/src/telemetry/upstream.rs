@@ -139,7 +139,6 @@ mod tests {
 	use crate::http::Body;
 	use crate::proxy::httpproxy::PolicyClient;
 	use crate::telemetry::log::SpanWriter;
-	use crate::test_helpers::proxymock::setup_proxy_test;
 
 	#[test]
 	fn mirrors_do_not_inherit_parent_recording() {
@@ -193,9 +192,8 @@ mod tests {
 				subtype: OutboundCallSubtype::Oidc,
 			},
 		);
-		let t = setup_proxy_test("{}").unwrap();
+		let t = crate::test_helpers::proxy_inputs();
 		let response = t
-			.pi
 			.upstream
 			.call(Call {
 				req,
@@ -246,7 +244,7 @@ mod tests {
 			.headers_mut()
 			.insert("authorization", "Bearer inbound".parse().unwrap());
 		parent.extensions_mut().insert(writer);
-		let client = PolicyClient::new(setup_proxy_test("{}").unwrap().pi)
+		let client = PolicyClient::new(crate::test_helpers::proxy_inputs())
 			.with_outbound(OutboundCallKind::Policy, OutboundCallSubtype::Oidc)
 			.with_parent(&parent);
 		let send = || {

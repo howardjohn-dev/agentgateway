@@ -2,8 +2,7 @@ use crate::proxy::ProxyError;
 use crate::telemetry::log::MetricsConfig;
 
 pub fn policy_client() -> crate::proxy::httpproxy::PolicyClient {
-	let proxy = super::proxymock::setup_proxy_test("{}").expect("proxy test harness");
-	crate::proxy::httpproxy::PolicyClient::new(proxy.inputs())
+	crate::proxy::httpproxy::PolicyClient::new(crate::test_helpers::proxy_inputs())
 }
 
 #[allow(clippy::result_large_err)]

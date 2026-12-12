@@ -4,11 +4,13 @@ mod egress_actor_resolution;
 mod ingress;
 
 pub use egress::SubstrateEgress;
-pub(crate) use egress::{EgressRequestProtocol, EgressTlsMode, authorize_tls, reject_upgrade};
-pub(crate) use egress_actor_resolution::ActorIdentity;
+pub use egress::{EgressRequestProtocol, EgressTlsMode, authorize_tls, reject_upgrade};
+pub use egress_actor_resolution::ActorIdentity;
 pub use egress_actor_resolution::EgressActorResolution;
 pub use ingress::SubstrateIngress;
-pub(crate) use ingress::{
+#[cfg(feature = "test-helpers")]
+pub use ingress::TARGET_ACTOR_HEADER;
+pub use ingress::{
 	STALE_ASSIGNMENT_HEADER, SubstrateRequestState, is_stale_assignment, stale_assignment_unavailable,
 };
 

@@ -7,13 +7,13 @@ use serde_json::json;
 use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use crate::http::Response;
-use crate::llm::custom::ProviderFormat;
-use crate::test_helpers::proxymock::{
+use crate::proxymock::{
 	BIND_KEY, TestBind, basic_named_route, basic_route, custom_llm_backend, send_request_body,
 	send_request_headers, setup_proxy_test, simple_bind,
 };
-use crate::types::agent::SimpleBackendReference;
+use agentgateway::http::Response;
+use agentgateway::llm::custom::ProviderFormat;
+use agentgateway::types::agent::SimpleBackendReference;
 
 const DELAY: Duration = Duration::from_millis(400);
 
@@ -342,20 +342,22 @@ async fn a_rejected_request_releases_the_slots_it_took() {
 
 #[test]
 fn keys_separate_requested_models() {
-	use crate::http::concurrencylimit::ConcurrencyLimit;
-	use crate::proxy::policy_host::GatewayCel;
+	use agentgateway::http::concurrencylimit::ConcurrencyLimit;
+	use agentgateway::proxy::policy_host::GatewayCel;
 	let limit = ConcurrencyLimit::new(
 		1,
 		Some(std::sync::Arc::new(
-			crate::cel::Expression::new_strict("llm.requestModel").unwrap(),
+			agentgateway::cel::Expression::new_strict("llm.requestModel").unwrap(),
 		)),
 	);
 	let with_model = |model: &str| {
-		let mut req = ::http::Request::new(crate::http::Body::empty());
-		req.extensions_mut().insert(crate::cel::RequestModel {
-			request_model: model.into(),
-			original_model: model.into(),
-		});
+		let mut req = ::http::Request::new(agentgateway::http::Body::empty());
+		req
+			.extensions_mut()
+			.insert(agentgateway::cel::RequestModel {
+				request_model: model.into(),
+				original_model: model.into(),
+			});
 		req
 	};
 	let qwen = with_model("qwen3");

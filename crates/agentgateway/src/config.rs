@@ -1136,8 +1136,8 @@ pub fn lock_env_for_tests() -> tokio::sync::MutexGuard<'static, ()> {
 	ENV_LOCK.blocking_lock()
 }
 
-#[cfg(test)]
-pub(crate) async fn lock_env_for_tests_async() -> tokio::sync::MutexGuard<'static, ()> {
+#[cfg(any(test, feature = "test-helpers"))]
+pub async fn lock_env_for_tests_async() -> tokio::sync::MutexGuard<'static, ()> {
 	ENV_LOCK.lock().await
 }
 

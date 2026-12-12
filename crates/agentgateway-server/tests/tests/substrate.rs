@@ -747,7 +747,7 @@ fn actor_url(actor: &str, path: &str) -> String {
 async fn resume_disposition_gateway(
 	api_address: std::net::SocketAddr,
 	actor_port: u16,
-) -> agentgateway::test_helpers::proxymock::TestBind {
+) -> agentgateway_proxy::proxymock::TestBind {
 	let dynamic = Backend::Dynamic(ResourceName::new("dynamic".into(), "".into()), None);
 	let mut gateway = setup_proxy_test("{}")
 		.unwrap()

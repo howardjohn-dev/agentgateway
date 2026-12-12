@@ -6,15 +6,11 @@ pub use agent_http::bufferbody;
 pub use agent_policy_api_key::budget;
 pub use agent_policy_buffer as buffer;
 pub use agent_policy_concurrency_limit as concurrencylimit;
-#[cfg(test)]
-mod concurrencylimit_tests;
 pub use agent_policy_delay as delay;
 pub use agent_policy_jwt as jwt;
 #[cfg(test)]
 mod jwt_tests;
 pub use agent_policy_local_rate_limit as localratelimit;
-#[cfg(test)]
-mod localratelimit_tests;
 pub mod retry;
 pub mod route;
 
@@ -56,7 +52,7 @@ pub use agent_http::{
 };
 pub use agent_policy_cors as cors;
 
-pub(crate) fn mark_sensitive_headers(req: &mut Request, configured: &[HeaderName]) {
+pub fn mark_sensitive_headers(req: &mut Request, configured: &[HeaderName]) {
 	for (name, value) in req.headers_mut() {
 		if name == header::AUTHORIZATION
 			|| name == header::PROXY_AUTHORIZATION

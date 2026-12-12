@@ -14,12 +14,12 @@ use agent_core::strng;
 use http::{Method, StatusCode};
 use wiremock::MockServer;
 
-use crate::store::{DiscoveryPreviousState, LocalWorkload};
-use crate::test_helpers::proxymock::*;
-use crate::types::agent::{
+use crate::proxymock::*;
+use agentgateway::store::{DiscoveryPreviousState, LocalWorkload};
+use agentgateway::types::agent::{
 	BackendReference, PathMatch, Route, RouteBackendReference, RouteMatch, RouteName,
 };
-use crate::types::discovery::{
+use agentgateway::types::discovery::{
 	HealthStatus, LoadBalancer, LoadBalancerHealthPolicy, LoadBalancerMode, LoadBalancerScopes,
 	Locality, NamespacedHostname, Service, Workload,
 };
@@ -874,7 +874,7 @@ struct Case {
 
 struct Harness {
 	_bind: TestBind,
-	client: hyper_util::client::legacy::Client<MemoryConnector, crate::http::Body>,
+	client: hyper_util::client::legacy::Client<MemoryConnector, agentgateway::http::Body>,
 	mocks: HashMap<&'static str, MockServer>,
 	/// Cumulative received counts observed at the previous Hit, per label.
 	baseline: HashMap<&'static str, usize>,

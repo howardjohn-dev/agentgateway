@@ -17,13 +17,13 @@ pub mod prelude {
 	pub use agentgateway::http::{Body, Response};
 	pub use agentgateway::proxy::request_builder::RequestBuilder;
 	pub use agentgateway::read_body;
-	pub use agentgateway::test_helpers::proxymock::*;
 	pub use agentgateway::types::agent::{
 		Backend, BackendTrafficPolicy, BackendWithPolicies, Bind, BindProtocol, BindSnapshot, Listener,
 		ListenerProtocol, ListenerSet, PathMatch, ResourceName, Route, RouteMatch,
 		SimpleBackendReference, Target,
 	};
 	pub use agentgateway::types::backend;
+	pub use agentgateway_proxy::proxymock::*;
 	pub use assert_matches::assert_matches;
 	pub use http::{HeaderMap, Method, StatusCode, Version, header};
 	pub use http_body::Frame;

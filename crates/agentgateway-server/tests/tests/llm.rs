@@ -2403,7 +2403,7 @@ async fn llm_openai_messages_translation_with_host_override_path_behavior(
 	#[case] expected_url: &str,
 ) {
 	let mock = body_mock(llm_body!("response/responses/basic.json")).await;
-	let provider = agentgateway::test_helpers::proxymock::llm_named_provider(
+	let provider = agentgateway_proxy::proxymock::llm_named_provider(
 		&mock,
 		AIProvider::OpenAI(openai::Provider {
 			model_override: None,
@@ -2522,7 +2522,7 @@ async fn llm_openai_passthrough_applies_path_prefix(
 	#[case] expected_url: &str,
 ) {
 	let mock = body_mock(b"{}").await;
-	let provider = agentgateway::test_helpers::proxymock::llm_named_provider(
+	let provider = agentgateway_proxy::proxymock::llm_named_provider(
 		&mock,
 		AIProvider::OpenAI(openai::Provider {
 			model_override: None,
@@ -2567,7 +2567,7 @@ async fn llm_non_openai_passthrough_prepends_path_prefix(
 	#[case] expected_url: &str,
 ) {
 	let mock = body_mock(b"{}").await;
-	let provider = agentgateway::test_helpers::proxymock::llm_named_provider(
+	let provider = agentgateway_proxy::proxymock::llm_named_provider(
 		&mock,
 		AIProvider::Gemini(gemini::Provider {
 			model_override: None,

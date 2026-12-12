@@ -25,9 +25,6 @@ use crate::*;
 pub mod caclient;
 pub use agent_spiffe as spiffe;
 
-#[cfg(all(test, unix))]
-mod spiffe_tests;
-
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub enum RootCert {
 	File(PathBuf),

@@ -7,14 +7,13 @@ use std::time::Instant;
 
 use agent_core::drain::{DrainTrigger, DrainWatcher};
 use agent_core::strng::Strng;
-use agent_core::{drain, metrics, strng};
+use agent_core::{drain, strng};
 use agent_http::Body;
 use bytes::Bytes;
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Uri};
 use hyper_util::client::legacy::Client;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use itertools::Itertools;
-use prometheus_client::registry::Registry;
 use rustls_pki_types::ServerName;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,17 +24,17 @@ use tracing::{info, trace};
 use wiremock::tls_certs::MockTlsCertificates;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use crate::http::Response;
-use crate::http::backendtls::BackendTLS;
-use crate::llm::{AIBackend, AIProvider, NamedAIProvider, catalog};
-use crate::mcp::FailureMode;
-use crate::proxy::Gateway;
-use crate::proxy::request_builder::RequestBuilder;
-use crate::store::Stores;
-use crate::transport::stream::{Socket, TCPConnectionInfo};
+use crate::Gateway;
+use agentgateway::ProxyInputs;
+use agentgateway::http::Response;
+use agentgateway::http::backendtls::BackendTLS;
+use agentgateway::llm::{AIBackend, AIProvider, NamedAIProvider};
+use agentgateway::mcp::FailureMode;
+use agentgateway::proxy::request_builder::RequestBuilder;
+use agentgateway::transport::stream::{Socket, TCPConnectionInfo};
 #[cfg(feature = "crypto-aws-lc")]
-use crate::transport::tls;
-use crate::types::agent::{
+use agentgateway::transport::tls;
+use agentgateway::types::agent::{
 	Backend, BackendReference, BackendTarget, BackendTrafficPolicy, BackendWithPolicies, Bind,
 	BindKey, BindProtocol, BindSnapshot, FrontendPolicy, Listener, ListenerProtocol, ListenerSet,
 	ListenerTarget, McpBackend, McpListCache, McpTarget, McpTargetSpec, PathMatch, PolicyInheritance,
@@ -43,10 +42,9 @@ use crate::types::agent::{
 	SimpleBackendReference, SseTargetSpec, StreamableHTTPTargetSpec, TCPRoute,
 	TCPRouteBackendReference, Target, TargetedPolicy,
 };
-use crate::types::loadbalancer::EndpointSet;
-use crate::types::local::LocalNamedAIProvider;
-use crate::types::{frontend, local};
-use crate::{ProxyInputs, client, mcp};
+use agentgateway::types::loadbalancer::EndpointSet;
+use agentgateway::types::local::LocalNamedAIProvider;
+use agentgateway::types::{frontend, local};
 
 // Copied from examples/mcp-tls/certs/ca-cert.pem.
 const MOCK_TLS_CA_CERT: &[u8] = b"-----BEGIN CERTIFICATE-----\n\
@@ -161,19 +159,19 @@ pub fn setup_llm_named_provider_mock(
 	provider: LocalNamedAIProvider,
 	config: &str,
 ) -> (MockServer, TestBind, Client<MemoryConnector, Body>) {
-	let config = crate::config::parse_config(config.to_string(), None).unwrap();
+	let config = agentgateway::config::parse_config(config.to_string(), None).unwrap();
 	setup_llm_named_provider_mock_with_config(mock, provider, config)
 }
 
 pub fn setup_llm_named_provider_mock_with_config(
 	mock: MockServer,
 	provider: LocalNamedAIProvider,
-	config: crate::Config,
+	config: agentgateway::Config,
 ) -> (MockServer, TestBind, Client<MemoryConnector, Body>) {
 	let t = setup_proxy_test_with_config(config);
-	let resources = crate::resource_manager::ResourceFetcher::direct(t.pi.upstream.clone());
+	let resources = agentgateway::resource_manager::ResourceFetcher::direct(t.pi.upstream.clone());
 	let be = futures::executor::block_on(
-		crate::types::local::LocalAIBackend::Provider(provider).translate(&resources),
+		agentgateway::types::local::LocalAIBackend::Provider(provider).translate(&resources),
 	)
 	.unwrap();
 	let b = Backend::AI(
@@ -207,14 +205,14 @@ pub fn llm_named_provider(
 pub fn custom_llm_backend(
 	name: &str,
 	provider_backend: SimpleBackendReference,
-	supported_formats: Vec<crate::llm::custom::ProviderFormat>,
+	supported_formats: Vec<agentgateway::llm::custom::ProviderFormat>,
 ) -> BackendWithPolicies {
 	custom_llm_backend_with_formats(
 		name,
 		provider_backend,
 		supported_formats
 			.into_iter()
-			.map(|format| crate::llm::custom::ProviderFormatConfig { format, path: None })
+			.map(|format| agentgateway::llm::custom::ProviderFormatConfig { format, path: None })
 			.collect(),
 	)
 }
@@ -222,11 +220,11 @@ pub fn custom_llm_backend(
 pub fn custom_llm_backend_with_formats(
 	name: &str,
 	provider_backend: SimpleBackendReference,
-	formats: Vec<crate::llm::custom::ProviderFormatConfig>,
+	formats: Vec<agentgateway::llm::custom::ProviderFormatConfig>,
 ) -> BackendWithPolicies {
 	let provider = NamedAIProvider {
 		name: "default".into(),
-		provider: AIProvider::Custom(crate::llm::custom::Provider {
+		provider: AIProvider::Custom(agentgateway::llm::custom::Provider {
 			model_override: None,
 			provider_override: None,
 			formats,
@@ -332,7 +330,7 @@ pub fn waypoint_bind(protocol: ListenerProtocol) -> BindSnapshot {
 		}),
 		listeners: Arc::new(ListenerSet::from_list([Listener {
 			key: LISTENER_KEY,
-			name: crate::types::agent::ListenerName {
+			name: agentgateway::types::agent::ListenerName {
 				gateway_name: strng::literal!("default"),
 				gateway_namespace: strng::literal!("default"),
 				listener_name: strng::EMPTY,
@@ -440,7 +438,7 @@ pub struct MemoryConnector {
 
 impl tower::Service<Uri> for MemoryConnector {
 	type Response = TokioIo<Socket>;
-	type Error = crate::http::Error;
+	type Error = agentgateway::http::Error;
 	type Future = Pin<Box<dyn Future<Output = Result<Self::Response, Self::Error>> + Send>>;
 
 	fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
@@ -448,7 +446,7 @@ impl tower::Service<Uri> for MemoryConnector {
 	}
 
 	fn call(&mut self, dst: Uri) -> Self::Future {
-		trace!("establish connection for {dst}");
+		trace!(target: "agentgateway::test_helpers::proxymock", "establish connection for {dst}");
 		let mut io = self.io.lock().unwrap();
 		let io = io.take().expect("MemoryConnector can only be called once");
 		let io = Socket::from_memory(
@@ -468,12 +466,15 @@ impl tower::Service<Uri> for MemoryConnector {
 						tls_config
 							.hostname_override
 							// This is basically "send no SNI", since IP is not a valid SNI
-							.unwrap_or(ServerName::try_from("127.0.0.1").map_err(crate::http::Error::new)?),
+							.unwrap_or(
+								ServerName::try_from("127.0.0.1").map_err(agentgateway::http::Error::new)?,
+							),
 						Box::new(inner),
 					)
 					.await
-					.map_err(crate::http::Error::new)?;
-				let socket = Socket::from_tls(ext, counter, tls.into()).map_err(crate::http::Error::new)?;
+					.map_err(agentgateway::http::Error::new)?;
+				let socket =
+					Socket::from_tls(ext, counter, tls.into()).map_err(agentgateway::http::Error::new)?;
 				Ok(TokioIo::new(socket))
 			})
 		} else {
@@ -542,9 +543,9 @@ impl TestBind {
 	}
 
 	pub fn with_waypoint_service_with_ports(self, ports: &[(u16, SocketAddr)]) -> Self {
-		use crate::store::LocalWorkload;
-		use crate::types::discovery::gatewayaddress::Destination;
-		use crate::types::discovery::{GatewayAddress, NetworkAddress, Service, Workload};
+		use agentgateway::store::LocalWorkload;
+		use agentgateway::types::discovery::gatewayaddress::Destination;
+		use agentgateway::types::discovery::{GatewayAddress, NetworkAddress, Service, Workload};
 		let port_map: std::collections::HashMap<u16, u16> =
 			ports.iter().map(|(sp, a)| (*sp, a.port())).collect();
 		let workload_ip = ports
@@ -561,7 +562,7 @@ impl TestBind {
 			}],
 			ports: port_map.clone(),
 			waypoint: Some(GatewayAddress {
-				destination: Destination::Hostname(crate::types::discovery::NamespacedHostname {
+				destination: Destination::Hostname(agentgateway::types::discovery::NamespacedHostname {
 					namespace: strng::literal!("default"),
 					hostname: strng::literal!("default.default.svc.cluster.local"),
 				}),
@@ -599,9 +600,9 @@ impl TestBind {
 		backend_addr: SocketAddr,
 		waypoint_addr: SocketAddr,
 	) -> Self {
-		use crate::store::LocalWorkload;
-		use crate::types::discovery::gatewayaddress::Destination;
-		use crate::types::discovery::{GatewayAddress, NetworkAddress, Service, Workload};
+		use agentgateway::store::LocalWorkload;
+		use agentgateway::types::discovery::gatewayaddress::Destination;
+		use agentgateway::types::discovery::{GatewayAddress, NetworkAddress, Service, Workload};
 
 		// Create the waypoint service so hostname resolution works
 		let wp_svc = Service {
@@ -626,7 +627,7 @@ impl TestBind {
 			}],
 			ports: std::collections::HashMap::from([(80, backend_addr.port())]),
 			waypoint: Some(GatewayAddress {
-				destination: Destination::Hostname(crate::types::discovery::NamespacedHostname {
+				destination: Destination::Hostname(agentgateway::types::discovery::NamespacedHostname {
 					namespace: strng::literal!("default"),
 					hostname: strng::literal!("waypoint.default.svc.cluster.local"),
 				}),
@@ -676,7 +677,7 @@ impl TestBind {
 	pub fn with_route_group(
 		self,
 		key: agent_core::strng::Strng,
-		routes: Vec<crate::types::agent::Route>,
+		routes: Vec<agentgateway::types::agent::Route>,
 	) -> Self {
 		let mut binds = self.pi.stores.binds.write();
 		for r in routes {
@@ -774,7 +775,7 @@ impl TestBind {
 				stateful,
 				prefix_mode: Default::default(),
 				failure_mode: FailureMode::FailClosed,
-				session_idle_ttl: crate::mcp::DEFAULT_SESSION_IDLE_TTL,
+				session_idle_ttl: agentgateway::mcp::DEFAULT_SESSION_IDLE_TTL,
 				sse_keep_alive: None,
 				dns_rebinding_protection,
 				server: None,
@@ -850,7 +851,7 @@ impl TestBind {
 		servers: Vec<(&str, SocketAddr, bool)>,
 		stateful: bool,
 		policies: Vec<BackendTrafficPolicy>,
-		prefix_mode: crate::types::agent::McpPrefixMode,
+		prefix_mode: agentgateway::types::agent::McpPrefixMode,
 	) -> Self {
 		self.with_multiplex_mcp_backend_options(
 			name,
@@ -869,7 +870,7 @@ impl TestBind {
 		name: &str,
 		servers: Vec<(&str, SocketAddr, bool)>,
 		stateful: bool,
-		conditions: Vec<Option<Arc<crate::cel::Expression>>>,
+		conditions: Vec<Option<Arc<agentgateway::cel::Expression>>>,
 	) -> Self {
 		self.with_multiplex_mcp_backend_options(
 			name,
@@ -908,9 +909,9 @@ impl TestBind {
 		servers: Vec<(&str, SocketAddr, bool)>,
 		stateful: bool,
 		policies: Vec<BackendTrafficPolicy>,
-		prefix_mode: crate::types::agent::McpPrefixMode,
+		prefix_mode: agentgateway::types::agent::McpPrefixMode,
 		failure_mode: FailureMode,
-		conditions: Vec<Option<Arc<crate::cel::Expression>>>,
+		conditions: Vec<Option<Arc<agentgateway::cel::Expression>>>,
 		list_caches: Vec<Option<McpListCache>>,
 	) -> Self {
 		let b = Backend::MCP(
@@ -944,7 +945,7 @@ impl TestBind {
 				stateful,
 				prefix_mode,
 				failure_mode,
-				session_idle_ttl: crate::mcp::DEFAULT_SESSION_IDLE_TTL,
+				session_idle_ttl: agentgateway::mcp::DEFAULT_SESSION_IDLE_TTL,
 				sse_keep_alive: None,
 				dns_rebinding_protection: false,
 				server: None,
@@ -976,7 +977,8 @@ impl TestBind {
 	}
 	pub async fn attach_backend(&mut self, p: serde_json::Value) {
 		let b: local::FullLocalBackend = serde_json::from_value(p).unwrap();
-		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
+		let resources =
+			agentgateway::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
 
 		let policies = match b.policies {
 			Some(p) => p.translate(&resources).await.unwrap(),
@@ -986,7 +988,7 @@ impl TestBind {
 			panic!("attach_backend only supports Opaque (host) backends");
 		};
 		let bps = BackendWithPolicies {
-			backend: Backend::Opaque(crate::types::local::local_name(b.name), host),
+			backend: Backend::Opaque(agentgateway::types::local::local_name(b.name), host),
 			inline_policies: policies,
 		};
 		self
@@ -999,7 +1001,8 @@ impl TestBind {
 	pub async fn attach_route(&mut self, p: serde_json::Value) {
 		let pol: local::LocalRoute = serde_json::from_value(p).unwrap();
 		self.routes += 1;
-		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
+		let resources =
+			agentgateway::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
 		let (route, backends) =
 			local::convert_route(&resources, &self.pi.cfg, pol, self.routes, LISTENER_KEY)
 				.await
@@ -1022,7 +1025,8 @@ impl TestBind {
 	pub async fn attach_route_policy(&mut self, p: serde_json::Value) {
 		let oidc_key = strng::format!("oidc/{}", self.policies + 1);
 		let pol: local::FilterOrPolicy = serde_json::from_value(p).unwrap();
-		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
+		let resources =
+			agentgateway::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
 		let pols = local::split_policies(&resources, pol, self.pi.cfg.as_policy_context(oidc_key))
 			.await
 			.unwrap();
@@ -1049,7 +1053,8 @@ impl TestBind {
 	pub async fn attach_gateway_policy(&mut self, p: serde_json::Value) {
 		let oidc_key = strng::format!("pol/{}", self.policies + 1);
 		let pol: local::FilterOrPolicy = serde_json::from_value(p).unwrap();
-		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
+		let resources =
+			agentgateway::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
 		let pols = local::split_policies(&resources, pol, self.pi.cfg.as_policy_context(&oidc_key))
 			.await
 			.unwrap();
@@ -1061,7 +1066,7 @@ impl TestBind {
 				key,
 				name: None,
 				creation_timestamp: 0,
-				target: PolicyTarget::Gateway(crate::types::agent::ListenerTarget {
+				target: PolicyTarget::Gateway(agentgateway::types::agent::ListenerTarget {
 					gateway_name: "default".into(),
 					gateway_namespace: "default".into(),
 					listener_name: None,
@@ -1075,7 +1080,8 @@ impl TestBind {
 	pub async fn attach_service_policy(&mut self, p: serde_json::Value) {
 		let oidc_key = strng::format!("oidc/{}", self.policies + 1);
 		let pol: local::FilterOrPolicy = serde_json::from_value(p).unwrap();
-		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
+		let resources =
+			agentgateway::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
 		let pols = local::split_policies(&resources, pol, self.pi.cfg.as_policy_context(oidc_key))
 			.await
 			.unwrap();
@@ -1106,11 +1112,13 @@ impl TestBind {
 		p: serde_json::Value,
 		port: Option<u16>,
 	) {
-		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
+		let resources =
+			agentgateway::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
 		let expanded = local::expand_env(&p.to_string()).unwrap();
-		let mut frontend =
-			crate::resource_manager::with_parse_fetcher(&resources, || crate::yaml::from_str(&expanded))
-				.unwrap();
+		let mut frontend = agentgateway::resource_manager::with_parse_fetcher(&resources, || {
+			agentgateway::yaml::from_str(&expanded)
+		})
+		.unwrap();
 		local::merge_deprecated_frontend_policies(&self.pi.cfg, &mut frontend).unwrap();
 		let policies = local::split_frontend_policies(self.pi.cfg.gateway(), frontend)
 			.await
@@ -1128,7 +1136,8 @@ impl TestBind {
 	}
 	pub async fn attached_backend_policy(&mut self, addr: &SocketAddr, p: serde_json::Value) {
 		let pol: local::FilterOrPolicy = serde_json::from_value(p).unwrap();
-		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
+		let resources =
+			agentgateway::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
 		let pols = local::split_policies_for_target(&resources, pol, None, true)
 			.await
 			.unwrap();
@@ -1201,7 +1210,7 @@ impl TestBind {
 		sni: Option<&str>,
 	) -> Client<MemoryConnector, Body> {
 		let io = self.serve(bind_name);
-		let tls: BackendTLS = crate::http::backendtls::ResolvedBackendTLS {
+		let tls: BackendTLS = agentgateway::http::backendtls::ResolvedBackendTLS {
 			cert: None,
 			key: None,
 			root: Some(MOCK_TLS_CA_CERT.to_vec()),
@@ -1242,7 +1251,7 @@ impl TestBind {
 			Some((c, k)) => (Some(c), Some(k)),
 			None => (None, None),
 		};
-		let tls: BackendTLS = crate::http::backendtls::ResolvedBackendTLS {
+		let tls: BackendTLS = agentgateway::http::backendtls::ResolvedBackendTLS {
 			cert,
 			key,
 			root: Some(root_pem),
@@ -1320,11 +1329,11 @@ impl TestBind {
 			.stores
 			.read_discovery()
 			.services
-			.get_by_vip(&crate::types::discovery::NetworkAddress {
+			.get_by_vip(&agentgateway::types::discovery::NetworkAddress {
 				network: self.pi.cfg.network.clone(),
 				address: "127.0.0.1".parse().unwrap(),
 			})
-			.unwrap_or_else(|| Arc::new(crate::types::discovery::Service::default()));
+			.unwrap_or_else(|| Arc::new(agentgateway::types::discovery::Service::default()));
 		let pi = self.pi.clone();
 		let drain = self.drain_rx.clone();
 		tokio::spawn(async move {
@@ -1353,9 +1362,9 @@ impl TestBind {
 			self.drain_rx.clone(),
 		);
 		tokio::spawn(async move {
-			info!("starting bind...");
+			info!(target: "agentgateway::test_helpers::proxymock", "starting bind...");
 			bind.await;
-			info!("finished bind...");
+			info!(target: "agentgateway::test_helpers::proxymock", "finished bind...");
 		});
 		client
 	}
@@ -1366,7 +1375,7 @@ impl TestBind {
 	pub fn serve_with_src_identity(
 		&self,
 		bind_name: BindKey,
-		src_identity: crate::transport::tls::TlsInfo,
+		src_identity: agentgateway::transport::tls::TlsInfo,
 	) -> DuplexStream {
 		let (client, server) = tokio::io::duplex(8192);
 		let mut server = Socket::from_memory(
@@ -1380,7 +1389,7 @@ impl TestBind {
 		);
 		server
 			.ext_mut()
-			.insert(crate::transport::stream::TLSConnectionInfo {
+			.insert(agentgateway::transport::stream::TLSConnectionInfo {
 				src_identity: Some(src_identity),
 				..Default::default()
 			});
@@ -1403,7 +1412,7 @@ impl TestBind {
 	pub fn serve_tunnel_with_tls_info(
 		&self,
 		bind_name: BindKey,
-		tls_info: Option<crate::transport::stream::TLSConnectionInfo>,
+		tls_info: Option<agentgateway::transport::stream::TLSConnectionInfo>,
 	) -> DuplexStream {
 		let (client, server) = tokio::io::duplex(8192);
 		let mut server = Socket::from_memory(
@@ -1424,9 +1433,9 @@ impl TestBind {
 		let pi = self.pi.clone();
 		let drain = self.drain_rx.clone();
 		tokio::spawn(async move {
-			info!("starting tunnel bind...");
+			info!(target: "agentgateway::test_helpers::proxymock", "starting tunnel bind...");
 			Gateway::handle_tunnel(bind_name, bind_protocol, tunnel_protocol, server, pi, drain).await;
-			info!("finished tunnel bind...");
+			info!(target: "agentgateway::test_helpers::proxymock", "finished tunnel bind...");
 		});
 		client
 	}
@@ -1439,16 +1448,16 @@ impl TestBind {
 		let drain_rx = self.drain_rx.clone();
 
 		tokio::spawn(async move {
-			info!("starting real listener on {}...", addr);
+			info!(target: "agentgateway::test_helpers::proxymock", "starting real listener on {}...", addr);
 			loop {
 				let (tcp_stream, peer_addr) = match listener.accept().await {
 					Ok(conn) => conn,
 					Err(e) => {
-						info!("listener error: {}", e);
+						info!(target: "agentgateway::test_helpers::proxymock", "listener error: {}", e);
 						break;
 					},
 				};
-				info!("accepted connection from {}", peer_addr);
+				info!(target: "agentgateway::test_helpers::proxymock", "accepted connection from {}", peer_addr);
 
 				let socket = Socket::from_tcp(tcp_stream).unwrap();
 
@@ -1461,7 +1470,7 @@ impl TestBind {
 				);
 				tokio::spawn(bind);
 			}
-			info!("finished real listener...");
+			info!(target: "agentgateway::test_helpers::proxymock", "finished real listener...");
 		});
 
 		addr
@@ -1503,11 +1512,11 @@ impl TestBind {
 
 pub fn setup_proxy_test(cfg: &str) -> anyhow::Result<TestBind> {
 	agent_core::telemetry::testing::setup_test_logging();
-	let config = crate::config::parse_config(cfg.to_string(), None)?;
+	let config = agentgateway::config::parse_config(cfg.to_string(), None)?;
 	Ok(setup_proxy_test_with_config(config))
 }
 
-pub fn setup_proxy_test_with_config(config: crate::Config) -> TestBind {
+pub fn setup_proxy_test_with_config(config: agentgateway::Config) -> TestBind {
 	setup_proxy_test_with_config_and_spiffe(config, None)
 }
 
@@ -1515,44 +1524,19 @@ pub fn setup_proxy_test_with_config(config: crate::Config) -> TestBind {
 /// listeners/backends can be exercised (e.g. a `tls: spiffe` listener that requires a client SVID).
 pub fn setup_proxy_test_with_spiffe(
 	cfg: &str,
-	spiffe: Option<Arc<crate::control::spiffe::SpiffeClient>>,
+	spiffe: Option<Arc<agentgateway::control::spiffe::SpiffeClient>>,
 ) -> anyhow::Result<TestBind> {
 	agent_core::telemetry::testing::setup_test_logging();
-	let config = crate::config::parse_config(cfg.to_string(), None)?;
+	let config = agentgateway::config::parse_config(cfg.to_string(), None)?;
 	Ok(setup_proxy_test_with_config_and_spiffe(config, spiffe))
 }
 
 pub fn setup_proxy_test_with_config_and_spiffe(
-	mut config: crate::Config,
-	spiffe: Option<Arc<crate::control::spiffe::SpiffeClient>>,
+	config: agentgateway::Config,
+	spiffe: Option<Arc<agentgateway::control::spiffe::SpiffeClient>>,
 ) -> TestBind {
-	// Mock backends listen on loopback.
-	config.backend.allow_dynamic_loopback = true;
-	agent_core::telemetry::testing::setup_test_logging();
-	crate::crypto::init();
-	let encoder = config.session_encoder.clone();
-	let histogram_mode = config.histograms;
-	let stores = Stores::new(config.ipv6_enabled, config.threading_mode);
-	let client = client::Client::new(&config.dns, None, config.backend.clone(), None);
 	let (drain_tx, drain_rx) = drain::new();
-	let pi = Arc::new(ProxyInputs {
-		cfg: Arc::new(config),
-		stores: stores.clone(),
-		metrics: Arc::new(crate::metrics::Metrics::new(
-			metrics::sub_registry(&mut Registry::default()),
-			Default::default(),
-			histogram_mode,
-		)),
-		model_catalog: catalog::ModelCatalog::empty(),
-		admin: None,
-		stats: None,
-		upstream: client.clone(),
-		ca: None,
-		spiffe,
-
-		mcp_state: mcp::App::new(stores.clone(), encoder),
-		admission: Default::default(),
-	});
+	let pi = agentgateway::test_helpers::proxy_inputs_with_config(config, spiffe);
 	TestBind {
 		pi,
 		drain_rx,
@@ -1563,11 +1547,11 @@ pub fn setup_proxy_test_with_config_and_spiffe(
 	}
 }
 
-pub async fn read_body_raw(body: impl Into<crate::http::Body>) -> Bytes {
+pub async fn read_body_raw(body: impl Into<agentgateway::http::Body>) -> Bytes {
 	body.into().into_bytes(2_097_152).await.unwrap()
 }
 
-pub async fn read_body(body: impl Into<crate::http::Body>) -> RequestDump {
+pub async fn read_body(body: impl Into<agentgateway::http::Body>) -> RequestDump {
 	let b = read_body_raw(body).await;
 	serde_json::from_slice(&b).unwrap()
 }

@@ -40,7 +40,7 @@ const TOKEN_EXCHANGE_UNKNOWN_EXPIRY_REUSE: Duration = Duration::from_secs(60);
 
 /// The inner HTTP transport, independent of the actor's CONNECT transport or URI scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum EgressRequestProtocol {
+pub enum EgressRequestProtocol {
 	Http,
 	Https,
 }
@@ -213,7 +213,7 @@ impl RequestPolicyTrait for SubstrateEgress {
 	}
 }
 
-pub(crate) fn reject_upgrade(req: &Request) -> Result<(), ProxyError> {
+pub fn reject_upgrade(req: &Request) -> Result<(), ProxyError> {
 	if req.method() != ::http::Method::CONNECT && !req.headers().contains_key(::http::header::UPGRADE)
 	{
 		return Ok(());
@@ -931,12 +931,12 @@ async fn fetch_policy(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum EgressTlsMode {
+pub enum EgressTlsMode {
 	Intercept,
 	Passthrough,
 }
 
-pub(crate) async fn authorize_tls(
+pub async fn authorize_tls(
 	client: &PolicyClient,
 	connection: &mut Extension,
 	sni: &str,

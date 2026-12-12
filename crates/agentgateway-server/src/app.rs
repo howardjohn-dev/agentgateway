@@ -6,7 +6,7 @@ use agent_core::prelude::*;
 use agent_core::{drain, metrics, readiness, signal};
 use agentgateway::control::{caclient, spiffe};
 use agentgateway::telemetry::trc;
-use agentgateway::{Config, ProxyInputs, client, mcp, proxy};
+use agentgateway::{Config, ProxyInputs, client, mcp};
 use prometheus_client::registry::Registry;
 use tokio::task::JoinSet;
 
@@ -14,18 +14,17 @@ use crate::{config_store, state_manager};
 
 const LOG_TARGET: &str = "agentgateway::app";
 
+/// Start the listener loop on the data plane workers once configuration is ready.
+pub type RunProxy =
+	fn(Arc<ProxyInputs>, drain::DrainWatcher) -> Pin<Box<dyn Future<Output = ()> + Send + Sync>>;
+
 pub async fn run(
 	config: Arc<Config>,
 	config_resource_store: Option<config_store::ConfigResourceStore>,
+	ui_assets: Option<&'static include_dir::Dir<'static>>,
+	run_proxy: RunProxy,
 ) -> anyhow::Result<Bound> {
-	run_with_ui_assets(config, config_resource_store, &crate::ui::EMPTY_ASSETS_DIR).await
-}
-
-pub async fn run_with_ui_assets(
-	config: Arc<Config>,
-	config_resource_store: Option<config_store::ConfigResourceStore>,
-	ui_assets: &'static include_dir::Dir<'static>,
-) -> anyhow::Result<Bound> {
+	let ui_assets = ui_assets.unwrap_or(&crate::ui::EMPTY_ASSETS_DIR);
 	agentgateway::transport::tls::warn_if_key_log_enabled();
 	agentgateway::proxy::policy_host::install_policy_trace();
 	let (data_plane_handle, data_plane_pool) = new_data_plane_pool(config.num_worker_threads);
@@ -193,7 +192,7 @@ pub async fn run_with_ui_assets(
 		admission: Default::default(),
 	};
 
-	let gw = proxy::Gateway::new(Arc::new(pi), drain_rx.clone());
+	let proxy = run_proxy(Arc::new(pi), drain_rx.clone());
 
 	// Wait for telemetry to flush before shutting down
 	let (telemetry_flushed, wait_telemetry_flushed) = tokio::sync::oneshot::channel::<()>();
@@ -206,7 +205,7 @@ pub async fn run_with_ui_assets(
 			// Wait for XDS to be ready
 			let _ = xds_rx_for_proxy.changed().await;
 			// Now run
-			gw.run().in_current_span().await;
+			proxy.in_current_span().await;
 			let _ = wait_telemetry_flushed.await;
 			Ok(())
 		}),

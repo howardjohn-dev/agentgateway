@@ -17,7 +17,6 @@ use crate::http::jwt;
 use crate::proxy::ProxyError;
 use crate::serdes::FileInlineOrRemote;
 use crate::test_helpers;
-use crate::test_helpers::proxymock::setup_proxy_test;
 
 const TEST_PRIVATE_KEY_PEM: &str = "-----BEGIN PRIVATE KEY-----
 MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgltxBTVDLg7C6vE1T
@@ -40,8 +39,7 @@ struct TestIdTokenClaims<'a> {
 }
 
 fn policy_client() -> crate::proxy::httpproxy::PolicyClient {
-	let proxy = setup_proxy_test("{}").expect("proxy test harness");
-	crate::proxy::httpproxy::PolicyClient::new(proxy.inputs())
+	crate::proxy::httpproxy::PolicyClient::new(crate::test_helpers::proxy_inputs())
 }
 
 fn test_jwks() -> JwkSet {

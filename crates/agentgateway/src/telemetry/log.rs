@@ -1343,7 +1343,7 @@ impl RequestLog {
 		);
 	}
 
-	pub(crate) fn finalize_request_handle_for_attempt(
+	pub fn finalize_request_handle_for_attempt(
 		&mut self,
 		end_time: Timestamp,
 		status: Option<crate::http::StatusCode>,

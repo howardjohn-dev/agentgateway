@@ -12,11 +12,11 @@ use crate::types::agent::SimpleBackendReferenceWithPolicies;
 use crate::*;
 
 #[derive(Clone, Debug)]
-pub(crate) struct ActorIdentity {
-	pub(crate) atespace: String,
-	pub(crate) actor_name: String,
+pub struct ActorIdentity {
+	pub atespace: String,
+	pub actor_name: String,
 	// Supplied by GetActor for logging; the certificate identifies the actor by name.
-	pub(crate) actor_uid: Option<String>,
+	pub actor_uid: Option<String>,
 }
 
 /// Validates an actor's identity before accepting a CONNECT tunnel.
@@ -83,7 +83,7 @@ impl EgressActorResolution {
 		})
 	}
 
-	pub(crate) async fn authorize_connect(
+	pub async fn authorize_connect(
 		&self,
 		inputs: &Arc<ProxyInputs>,
 		connection: &Extension,

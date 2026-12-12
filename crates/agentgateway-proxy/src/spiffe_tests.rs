@@ -1,12 +1,15 @@
-use crate::*;
+use agent_core::prelude::*;
 use agent_spiffe::SpiffeClient;
 use agent_spiffe_test::{TestCa, spawn_fake_workload_api, x509_svid_response};
+use agentgateway::http;
+use agentgateway::*;
+use std::sync::Arc;
 
 /// A `tls: spiffe` HTTPS listener bound to `*.example.com`, mirroring `proxymock::simple_bind`
 /// but serving HTTPS and sourcing its serving identity from SPIFFE.
 fn spiffe_https_bind() -> types::agent::BindSnapshot {
-	use crate::test_helpers::proxymock::{BIND_KEY, LISTENER_KEY};
-	use crate::types::agent::{
+	use crate::proxymock::{BIND_KEY, LISTENER_KEY};
+	use agentgateway::types::agent::{
 		Bind, BindProtocol, BindSnapshot, Listener, ListenerProtocol, ListenerSet,
 	};
 
@@ -22,7 +25,7 @@ fn spiffe_https_bind() -> types::agent::BindSnapshot {
 			key: LISTENER_KEY,
 			name: Default::default(),
 			hostname: strng::new("*.example.com"),
-			protocol: ListenerProtocol::HTTPS(crate::types::agent::ServerTLSConfig::spiffe(
+			protocol: ListenerProtocol::HTTPS(agentgateway::types::agent::ServerTLSConfig::spiffe(
 				vec![b"h2".to_vec(), b"http/1.1".to_vec()],
 				vec![],
 			)),
@@ -36,14 +39,12 @@ fn spiffe_https_bind() -> types::agent::BindSnapshot {
 /// is rejected at the handshake.
 #[tokio::test]
 async fn spiffe_listener_requires_and_accepts_client_svid() {
-	use crate::proxy::request_builder::RequestBuilder;
-	use crate::test_helpers::proxymock::{
-		BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock,
-	};
+	use crate::proxymock::{BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock};
+	use agentgateway::proxy::request_builder::RequestBuilder;
 
 	// The harness parses a config (which reads env vars); hold the env lock so config::tests
 	// that set env cannot race it.
-	let _env = crate::config::lock_env_for_tests_async().await;
+	let _env = agentgateway::config::lock_env_for_tests_async().await;
 
 	let ca = TestCa::new();
 	let gateway = ca.issue("spiffe://example.org/ns/default/sa/gateway");
@@ -107,14 +108,12 @@ async fn spiffe_listener_requires_and_accepts_client_svid() {
 /// gateway's trust domain bundle, even though a client certificate is offered.
 #[tokio::test]
 async fn spiffe_listener_rejects_foreign_client_cert() {
-	use crate::proxy::request_builder::RequestBuilder;
-	use crate::test_helpers::proxymock::{
-		BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock,
-	};
+	use crate::proxymock::{BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock};
+	use agentgateway::proxy::request_builder::RequestBuilder;
 
 	// See spiffe_listener_requires_and_accepts_client_svid: hold the env lock across the
 	// harness's config parse.
-	let _env = crate::config::lock_env_for_tests_async().await;
+	let _env = agentgateway::config::lock_env_for_tests_async().await;
 
 	let ca = TestCa::new();
 	let gateway = ca.issue("spiffe://example.org/ns/default/sa/gateway");

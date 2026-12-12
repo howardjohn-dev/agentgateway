@@ -1,6 +1,5 @@
 pub mod admission;
 pub use agent_cel_runtime::dtrace;
-mod gateway;
 pub mod httpproxy;
 pub mod policy_host;
 pub mod proxy_protocol;
@@ -13,7 +12,6 @@ use std::sync::{Arc, LazyLock};
 
 use agent_policy::PolicyError;
 use agent_pool::Error as HyperError;
-pub use gateway::Gateway;
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use tonic::Code;
 

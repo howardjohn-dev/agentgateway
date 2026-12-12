@@ -32,8 +32,7 @@ use crate::{http, *};
 const EXTPROC_ATTRIBUTES_NAMESPACE: &str = "envoy.filters.http.ext_proc";
 /// Reserved internal metadata_context namespace whose key/value pairs are copied
 /// into outbound gRPC initial metadata when the ext_proc stream is opened.
-pub(crate) const EXTPROC_GRPC_INITIAL_METADATA_NAMESPACE: &str =
-	"agentgateway.dev.grpc_initial_metadata";
+pub const EXTPROC_GRPC_INITIAL_METADATA_NAMESPACE: &str = "agentgateway.dev.grpc_initial_metadata";
 
 #[cfg(test)]
 #[path = "ext_proc_tests.rs"]

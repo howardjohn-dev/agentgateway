@@ -2,12 +2,12 @@ use agent_core::strng;
 use assert_matches::assert_matches;
 
 use super::{Extension, HboneAddress, TCPConnectionInfo, find_service_by_hostname};
-use crate::proxy::httpproxy;
-use crate::store::LocalWorkload;
-use crate::test_helpers::proxymock::{setup_proxy_test, simple_mock};
-use crate::types::agent::Target;
-use crate::types::discovery::gatewayaddress::Destination;
-use crate::types::discovery::{
+use crate::proxymock::{setup_proxy_test, simple_mock};
+use agentgateway::proxy::httpproxy;
+use agentgateway::store::LocalWorkload;
+use agentgateway::types::agent::Target;
+use agentgateway::types::discovery::gatewayaddress::Destination;
+use agentgateway::types::discovery::{
 	GatewayAddress, Identity, InboundProtocol, NamespacedHostname, NetworkAddress, Service, Workload,
 };
 
@@ -57,7 +57,7 @@ async fn auto_protocol_peek_dispatches_non_http_tcp_without_waiting_for_more_byt
 #[test]
 fn hostname_resolution_logic() {
 	// Create a mock service store with a service that has a hostname
-	let mut stores = crate::store::DiscoveryStore::new();
+	let mut stores = agentgateway::store::DiscoveryStore::new();
 
 	let service = Service {
 		name: strng::new("waypoint-service"),
@@ -172,8 +172,8 @@ fn accept_error_classification() {
 
 #[tokio::test]
 async fn ingress_use_waypoint_sets_waypoint_target() {
-	use crate::proxy::httpproxy;
-	use crate::types::discovery::NamespacedHostname;
+	use agentgateway::proxy::httpproxy;
+	use agentgateway::types::discovery::NamespacedHostname;
 
 	let mock = simple_mock().await;
 	let waypoint_addr: std::net::SocketAddr = "10.0.0.50:15008".parse().unwrap();
@@ -778,7 +778,7 @@ async fn network_gateway_hostname_resolves_via_service_endpoint() {
 
 #[test]
 fn hbone_address_gateway_socket_addr() {
-	let mut stores = crate::store::DiscoveryStore::new();
+	let mut stores = agentgateway::store::DiscoveryStore::new();
 	stores.insert_service_internal(Service {
 		name: strng::new("gateway"),
 		namespace: strng::new("default"),

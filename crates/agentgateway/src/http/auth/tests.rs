@@ -5,7 +5,6 @@ use serde_json::Map;
 use super::*;
 use crate::http::jwt::Claims;
 use crate::llm::bedrock::AwsRegion;
-use crate::test_helpers::proxymock::setup_proxy_test;
 
 #[rstest::rstest]
 #[case::normal(100, Duration::from_secs(300), Duration::from_secs(10), 90, 400)]
@@ -377,8 +376,7 @@ fn test_authorization_location_expression_cannot_insert() {
 
 #[tokio::test]
 async fn test_backend_auth_passthrough_happy_path() {
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
 	// Insert claims with a JWT that Passthrough should forward as Authorization
@@ -419,8 +417,7 @@ async fn test_backend_auth_passthrough_happy_path() {
 async fn test_backend_auth_key() {
 	// Test Key authentication
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -455,8 +452,7 @@ async fn test_backend_auth_key_query_parameter() {
 	*req.uri_mut() = "http://example.com/search?keep=yes&key=old"
 		.parse()
 		.unwrap();
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -487,8 +483,7 @@ async fn test_backend_auth_key_query_parameter() {
 async fn test_backend_auth_key_default_sets_non_explicit_extension() {
 	// When location is None (defaulted), the extension must have explicit=false.
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -523,8 +518,7 @@ async fn test_backend_auth_key_default_sets_non_explicit_extension() {
 async fn test_backend_auth_key_explicit_location_sets_explicit_extension() {
 	// When location is Some(...), the extension must have explicit=true.
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -892,8 +886,7 @@ fn credential(name: &'static str, value: &str, prefix: Option<&str>) -> BackendA
 #[tokio::test]
 async fn test_backend_auth_credentials_only_injects_all() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -936,8 +929,7 @@ async fn test_backend_auth_credentials_only_injects_all() {
 #[tokio::test]
 async fn test_backend_auth_credential_with_prefix() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -971,8 +963,7 @@ async fn test_backend_auth_credential_with_prefix() {
 async fn test_backend_auth_credential_query_parameter() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
 	*req.uri_mut() = "http://example.com/search?keep=yes".parse().unwrap();
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1010,7 +1001,7 @@ async fn test_backend_auth_gcp_credential_failure_rejects_request() {
 		::http::header::AUTHORIZATION,
 		::http::HeaderValue::from_static("Bearer caller-token"),
 	);
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1019,7 +1010,7 @@ async fn test_backend_auth_gcp_credential_failure_rejects_request() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let auth = BackendAuth {
 		kind: None,
@@ -1088,7 +1079,7 @@ async fn test_backend_auth_gcp_credential_alongside_passthrough() {
 		inner: Map::new(),
 		jwt: SecretString::new("header.payload.signature".into()),
 	});
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1097,7 +1088,7 @@ async fn test_backend_auth_gcp_credential_alongside_passthrough() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let auth = BackendAuth {
 		kind: Some(BackendAuthKind::Passthrough { location: None }),
@@ -1136,8 +1127,7 @@ async fn test_backend_auth_gcp_credential_alongside_passthrough() {
 #[tokio::test]
 async fn test_backend_auth_combined_key_and_credentials() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1175,8 +1165,7 @@ async fn test_backend_auth_combined_key_and_credentials() {
 #[tokio::test]
 async fn test_backend_auth_credentials_invalid_value_is_local() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1212,7 +1201,7 @@ async fn test_invalid_backend_auth_rejects_without_changing_request() {
 		.header(http::header::AUTHORIZATION, "Bearer subj")
 		.body(crate::http::Body::empty())
 		.unwrap();
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1221,7 +1210,7 @@ async fn test_invalid_backend_auth_rejects_without_changing_request() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let reason = "missing Secret default/oauth-client";
 	let auth = BackendAuth {
@@ -1306,8 +1295,7 @@ fn test_backend_auth_serde_with_credentials_includes_field() {
 #[tokio::test]
 async fn test_backend_auth_credential_authorization_marks_explicit() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1339,8 +1327,7 @@ async fn test_backend_auth_credential_authorization_marks_explicit() {
 #[tokio::test]
 async fn test_backend_auth_credential_other_header_keeps_primary_marker() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1453,8 +1440,7 @@ fn decode_jwt_parts(token: &str) -> (serde_json::Value, serde_json::Value) {
 #[tokio::test]
 async fn test_backend_auth_jwt_sign() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -1518,8 +1504,7 @@ async fn test_backend_auth_jwt_sign_explicit_location() {
 		http::header::AUTHORIZATION,
 		http::HeaderValue::from_static("Bearer client-supplied-token"),
 	);
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -1679,8 +1664,7 @@ fn test_jwt_sign_rejects_zero_ttl_and_bad_key() {
 #[tokio::test]
 async fn test_backend_auth_jwt_sign_rounds_up_sub_second_ttl() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -1755,7 +1739,7 @@ async fn test_invalid_jwt_sign_rejects_before_request_mutation() {
 		http::header::AUTHORIZATION,
 		http::HeaderValue::from_static("Bearer client-supplied-token"),
 	);
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -1764,7 +1748,7 @@ async fn test_invalid_jwt_sign_rejects_before_request_mutation() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let auth = BackendAuth {
 		kind: Some(BackendAuthKind::JwtSign(Box::new(
@@ -1820,8 +1804,7 @@ fn test_invalid_jwt_sign_serializes_only_translation_error() {
 #[tokio::test]
 async fn test_backend_auth_jwt_sign_rsa() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -1875,8 +1858,7 @@ async fn test_backend_auth_jwt_sign_rsa() {
 #[tokio::test]
 async fn test_backend_auth_jwt_sign_rejects_ttl_that_overflows_exp() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
-	let inputs = t.inputs();
+	let inputs = crate::test_helpers::proxy_inputs();
 
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
@@ -2039,7 +2021,7 @@ async fn test_backend_auth_jwt_sign_claim_expressions() {
 	req
 		.headers_mut()
 		.insert("user-groups", "a,b".parse().unwrap());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -2048,7 +2030,7 @@ async fn test_backend_auth_jwt_sign_claim_expressions() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let expr = |s: &str| std::sync::Arc::new(crate::cel::Expression::new_strict(s).unwrap());
 	let auth = BackendAuth::new(BackendAuthKind::JwtSign(Box::new(
@@ -2098,7 +2080,7 @@ async fn test_backend_auth_jwt_sign_claim_expressions() {
 #[tokio::test]
 async fn test_backend_auth_jwt_sign_expression_failure_skips_claim() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -2107,7 +2089,7 @@ async fn test_backend_auth_jwt_sign_expression_failure_skips_claim() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let expr = |s: &str| std::sync::Arc::new(crate::cel::Expression::new_strict(s).unwrap());
 	let auth = BackendAuth::new(BackendAuthKind::JwtSign(Box::new(
@@ -2150,7 +2132,7 @@ async fn test_backend_auth_jwt_sign_expression_failure_skips_claim() {
 #[tokio::test]
 async fn test_backend_auth_jwt_sign_required_claim_rejects() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -2159,7 +2141,7 @@ async fn test_backend_auth_jwt_sign_required_claim_rejects() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let expr = |s: &str| std::sync::Arc::new(crate::cel::Expression::new_strict(s).unwrap());
 	let auth = BackendAuth::new(BackendAuthKind::JwtSign(Box::new(
@@ -2189,7 +2171,7 @@ async fn test_backend_auth_jwt_sign_required_claim_rejects() {
 #[tokio::test]
 async fn test_backend_auth_jwt_sign_required_null_claim_rejects() {
 	let mut req = crate::http::Request::new(crate::http::Body::empty());
-	let t = setup_proxy_test("{}").expect("setup proxy inputs");
+	let t = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		call_target: Target::Address("0.0.0.0:80".parse().unwrap()),
 		target: BackendTarget::Backend {
@@ -2198,7 +2180,7 @@ async fn test_backend_auth_jwt_sign_required_null_claim_rejects() {
 			section: None,
 			kind: None,
 		},
-		inputs: t.inputs(),
+		inputs: t,
 	};
 	let expr = |s: &str| std::sync::Arc::new(crate::cel::Expression::new_strict(s).unwrap());
 	let auth = BackendAuth::new(BackendAuthKind::JwtSign(Box::new(

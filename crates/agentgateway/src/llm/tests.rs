@@ -203,13 +203,13 @@ fn bedrock_chat_translation_follows_endpoint_selection() {
 #[tokio::test]
 async fn bedrock_chat_cache_convention_follows_upstream_format() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("localhost", 443)),
-		inputs: setup_proxy_test("{}").unwrap().pi,
+		inputs: crate::test_helpers::proxy_inputs(),
 	};
 	for (model, input, expected) in [
 		(
@@ -900,9 +900,7 @@ fn openai_inline_moderation_value() -> Value {
 }
 
 fn openai_test_backend_info() -> crate::http::auth::BackendInfo {
-	let inputs = crate::test_helpers::proxymock::setup_proxy_test("{}")
-		.unwrap()
-		.pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	crate::http::auth::BackendInfo {
 		target: crate::types::agent::BackendTarget::Invalid,
 		call_target: Target::from(("api.openai.com", 443)),
@@ -1270,14 +1268,14 @@ fn openai_response_passthrough_preserves_moderation_fields() {
 #[tokio::test]
 async fn openai_provider_normalizes_max_tokens_before_forwarding() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
 		model_override: None,
 		moderation: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.openai.com", 443)),
@@ -1321,14 +1319,14 @@ async fn openai_provider_normalizes_max_tokens_before_forwarding() {
 async fn openai_provider_normalizes_max_tokens_after_model_alias() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
 		model_override: None,
 		moderation: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.openai.com", 443)),
@@ -1380,14 +1378,14 @@ async fn openai_provider_normalizes_max_tokens_after_model_alias() {
 #[tokio::test]
 async fn openai_provider_preserves_max_tokens_for_non_gpt_models() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
 		model_override: None,
 		moderation: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("localhost", 11434)),
@@ -1431,13 +1429,13 @@ async fn openai_provider_preserves_max_tokens_for_non_gpt_models() {
 async fn count_tokens_resolves_model_alias_once_for_upstream_request() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Anthropic(anthropic::Provider {
 		model_override: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.anthropic.com", 443)),
@@ -1486,7 +1484,7 @@ async fn count_tokens_resolves_model_alias_once_for_upstream_request() {
 async fn count_tokens_uses_native_endpoint_after_model_alias() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -1494,7 +1492,7 @@ async fn count_tokens_uses_native_endpoint_after_model_alias() {
 		region: None,
 		project_id: strng::new("test-project"),
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("us-central1-aiplatform.googleapis.com", 443)),
@@ -1556,12 +1554,11 @@ fn gemini_generate_content_request(uri: &str) -> ::http::Request<Body> {
 }
 
 fn vertex_backend_info() -> crate::http::auth::BackendInfo {
-	use crate::test_helpers::proxymock::setup_proxy_test;
 	use crate::types::agent::BackendTarget;
 	crate::http::auth::BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("aiplatform.googleapis.com", 443)),
-		inputs: setup_proxy_test("{}").unwrap().pi,
+		inputs: crate::test_helpers::proxy_inputs(),
 	}
 }
 
@@ -1658,7 +1655,7 @@ fn gemini_count_tokens_request(uri: &str) -> ::http::Request<Body> {
 #[tokio::test]
 async fn gemini_count_tokens_passes_body_through_on_vertex() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -1666,7 +1663,7 @@ async fn gemini_count_tokens_passes_body_through_on_vertex() {
 		region: None,
 		project_id: strng::new("test-project"),
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("aiplatform.googleapis.com", 443)),
@@ -1708,13 +1705,13 @@ async fn gemini_count_tokens_passes_body_through_on_vertex() {
 async fn gemini_count_tokens_applies_model_alias_and_rewrites_upstream_path() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Gemini(gemini::Provider {
 		model_override: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from((gemini::DEFAULT_HOST_STR, 443)),
@@ -1769,13 +1766,13 @@ async fn gemini_count_tokens_applies_model_alias_and_rewrites_upstream_path() {
 #[tokio::test]
 async fn gemini_count_tokens_on_non_gemini_upstream_is_unsupported() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Anthropic(anthropic::Provider {
 		model_override: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.anthropic.com", 443)),
@@ -1864,7 +1861,7 @@ async fn bedrock_count_tokens(
 	endpoint_preference: bedrock::BedrockEndpointPreference,
 ) -> RequestResult {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::bedrock(bedrock::Provider {
@@ -1877,7 +1874,7 @@ async fn bedrock_count_tokens(
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("bedrock-runtime.us-east-1.amazonaws.com", 443)),
-		inputs: setup_proxy_test("{}").unwrap().pi,
+		inputs: crate::test_helpers::proxy_inputs(),
 	};
 	let req = ::http::Request::builder()
 		.uri("/v1/messages/count_tokens")
@@ -1938,7 +1935,7 @@ async fn bedrock_mantle_count_tokens_forwards_native_request() {
 #[tokio::test]
 async fn vertex_anthropic_messages_prepares_vertex_body() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -1946,7 +1943,7 @@ async fn vertex_anthropic_messages_prepares_vertex_body() {
 		region: Some(strng::new("us-central1")),
 		project_id: strng::new("test-project"),
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("us-central1-aiplatform.googleapis.com", 443)),
@@ -1992,7 +1989,7 @@ async fn vertex_anthropic_messages_prepares_vertex_body() {
 #[tokio::test]
 async fn vertex_anthropic_fast_mode_keeps_speed_without_unsupported_beta() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -2003,7 +2000,7 @@ async fn vertex_anthropic_fast_mode_keeps_speed_without_unsupported_beta() {
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("us-central1-aiplatform.googleapis.com", 443)),
-		inputs: setup_proxy_test("{}").unwrap().pi,
+		inputs: crate::test_helpers::proxy_inputs(),
 	};
 	let req = ::http::Request::builder()
 		.uri("http://localhost/v1/messages")
@@ -2065,7 +2062,7 @@ async fn completions_to_anthropic_adds_fast_mode_beta_for_service_tier(
 	#[case] expected: &str,
 ) {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Anthropic(anthropic::Provider {
@@ -2074,7 +2071,7 @@ async fn completions_to_anthropic_adds_fast_mode_beta_for_service_tier(
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.anthropic.com", 443)),
-		inputs: setup_proxy_test("{}").unwrap().pi,
+		inputs: crate::test_helpers::proxy_inputs(),
 	};
 	let body = json!({
 		"model": "claude-haiku-4-5-20251001",
@@ -2142,14 +2139,14 @@ fn vertex_anthropic_drops_unsupported_beta_headers() {
 async fn provider_model_is_set_before_llm_transformations() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
 		model_override: Some("gcp/failover-model".into()),
 		moderation: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.openai.com", 443)),
@@ -2389,7 +2386,7 @@ async fn detect_final_transformations_skip_opaque_bodies() {
 async fn bedrock_transformed_provider_model_is_used_for_upstream_path() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::bedrock(bedrock::Provider {
@@ -2399,7 +2396,7 @@ async fn bedrock_transformed_provider_model_is_used_for_upstream_path() {
 		guardrail_version: None,
 		endpoint_preference: Default::default(),
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("bedrock-runtime.us-east-1.amazonaws.com", 443)),
@@ -2470,7 +2467,7 @@ async fn bedrock_transformed_provider_model_is_used_for_upstream_path() {
 #[tokio::test]
 async fn bedrock_provider_model_overrides_client_model() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let configured_model = "amazon.nova-pro-v1:0";
@@ -2481,7 +2478,7 @@ async fn bedrock_provider_model_overrides_client_model() {
 		guardrail_version: None,
 		endpoint_preference: Default::default(),
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("bedrock-runtime.us-east-1.amazonaws.com", 443)),
@@ -2534,14 +2531,14 @@ async fn bedrock_provider_model_overrides_client_model() {
 async fn llm_transformations_can_set_missing_model() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
 		model_override: None,
 		moderation: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.openai.com", 443)),
@@ -2624,13 +2621,13 @@ fn copilot_required_fields() {
 #[tokio::test]
 async fn copilot_anthropic_model_uses_messages_route() {
 	use crate::http::auth::BackendInfo;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Copilot(copilot::Provider {
 		model_override: None,
 	});
-	let inputs = setup_proxy_test("{}").unwrap().pi;
+	let inputs = crate::test_helpers::proxy_inputs();
 	let backend_info = BackendInfo {
 		target: BackendTarget::Invalid,
 		call_target: Target::from(("api.githubcopilot.com", 443)),
@@ -2853,7 +2850,6 @@ fn test_messages_output_config_format_maps_to_openai_response_format() {
 #[tokio::test]
 async fn process_response_routes_streaming_error_to_buffered_path() {
 	use crate::proxy::httpproxy::PolicyClient;
-	use crate::test_helpers::proxymock::setup_proxy_test;
 
 	let bedrock = AIProvider::bedrock(bedrock::Provider {
 		model_override: Some(strng::new("anthropic.claude-3-5-sonnet-20241022-v2:0")),
@@ -2881,7 +2877,7 @@ async fn process_response_routes_streaming_error_to_buffered_path() {
 		"application/json".parse().unwrap(),
 	);
 
-	let client = PolicyClient::new(setup_proxy_test("{}").unwrap().pi);
+	let client = PolicyClient::new(crate::test_helpers::proxy_inputs());
 
 	let result = bedrock
 		.process_response(
@@ -2920,7 +2916,6 @@ async fn process_response_routes_streaming_error_to_buffered_path() {
 #[tokio::test]
 async fn upstream_encoding_is_applied_after_messages_response_translation() {
 	use crate::proxy::httpproxy::PolicyClient;
-	use crate::test_helpers::proxymock::setup_proxy_test;
 
 	let provider = custom_provider(custom::ProviderFormat::Completions);
 	let mut req = llm_request_with_tokens(None);
@@ -2939,7 +2934,7 @@ async fn upstream_encoding_is_applied_after_messages_response_translation() {
 
 	let response = provider
 		.process_response(
-			PolicyClient::new(setup_proxy_test("{}").unwrap().pi),
+			PolicyClient::new(crate::test_helpers::proxy_inputs()),
 			req,
 			LLMResponsePolicies::default(),
 			None,
@@ -3013,7 +3008,6 @@ fn openai_completions_error_translates_to_messages_client() {
 #[tokio::test]
 async fn context_overflow_reaches_messages_client_with_status_and_request_id() {
 	use crate::proxy::httpproxy::PolicyClient;
-	use crate::test_helpers::proxymock::setup_proxy_test;
 
 	for (provider, model, format, error, expected_message) in [
 		(
@@ -3055,7 +3049,7 @@ async fn context_overflow_reaches_messages_client_with_status_and_request_id() {
 				.unwrap();
 			let response = provider
 				.process_response(
-					PolicyClient::new(setup_proxy_test("{}").unwrap().pi),
+					PolicyClient::new(crate::test_helpers::proxy_inputs()),
 					req,
 					LLMResponsePolicies::default(),
 					None,
@@ -3128,7 +3122,7 @@ fn foundry_claude_messages_error_uses_anthropic_shape() {
 #[tokio::test]
 async fn process_streaming_bedrock_completions_normalizes_sse_headers_and_done() {
 	use crate::proxy::httpproxy::PolicyClient;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	let bedrock = AIProvider::bedrock(bedrock::Provider {
 		model_override: Some(strng::new("openai.gpt-oss-120b-1:0")),
 		region: strng::new("us-east-1"),
@@ -3151,7 +3145,7 @@ async fn process_streaming_bedrock_completions_normalizes_sse_headers_and_done()
 		"request_id".parse().unwrap(),
 	);
 
-	let client = PolicyClient::new(setup_proxy_test("{}").unwrap().pi);
+	let client = PolicyClient::new(crate::test_helpers::proxy_inputs());
 	let translated = bedrock
 		.process_streaming(
 			client,
@@ -3192,7 +3186,7 @@ async fn process_streaming_bedrock_completions_normalizes_sse_headers_and_done()
 async fn process_streaming_exposes_request_llm_context_to_response_cel() {
 	use crate::cel::{Executor, Expression, LLMContext};
 	use crate::proxy::httpproxy::PolicyClient;
-	use crate::test_helpers::proxymock::setup_proxy_test;
+
 	let provider = AIProvider::OpenAI(openai::Provider {
 		model_override: None,
 		moderation: None,
@@ -3204,7 +3198,7 @@ async fn process_streaming_exposes_request_llm_context_to_response_cel() {
 		"text/event-stream".parse().unwrap(),
 	);
 
-	let client = PolicyClient::new(setup_proxy_test("{}").unwrap().pi);
+	let client = PolicyClient::new(crate::test_helpers::proxy_inputs());
 	let translated = provider
 		.process_streaming(
 			client,
@@ -5205,233 +5199,4 @@ fn query_requests_sse_matches_alt_query_parameter() {
 	assert!(!query_requests_sse(&uri(
 		"/v1beta/models/gemini-2.5-flash:streamGenerateContent?halt=sse"
 	)));
-}
-
-#[tokio::test]
-async fn provider_with_empty_service_fails_over_to_next_priority() {
-	use crate::test_helpers::proxymock::{
-		BIND_KEY, basic_named_route, body_mock, send_request_body, setup_proxy_test, simple_bind,
-	};
-	use crate::types::agent::{Backend, ResourceName};
-	use crate::types::discovery::{NamespacedHostname, Service};
-	use crate::types::loadbalancer::EndpointSet;
-
-	let upstream = body_mock(include_bytes!(
-		"../../../llm/src/tests/response/completions/basic.json"
-	))
-	.await;
-	let provider = |name: &str, provider_backend| NamedAIProvider {
-		name: name.into(),
-		provider: AIProvider::Custom(custom::Provider {
-			model_override: None,
-			provider_override: None,
-			formats: vec![custom::ProviderFormatConfig {
-				format: custom::ProviderFormat::Completions,
-				path: None,
-			}],
-		}),
-		provider_backend: Some(provider_backend),
-		host_override: None,
-		path_override: None,
-		path_prefix: None,
-		tokenize: false,
-		inline_policies: vec![],
-	};
-	let empty = NamespacedHostname {
-		namespace: "default".into(),
-		hostname: "empty.default.svc.cluster.local".into(),
-	};
-	let providers = EndpointSet::new(vec![
-		vec![(
-			"empty".into(),
-			provider(
-				"empty",
-				SimpleBackendReference::Service {
-					name: empty.clone(),
-					port: 80,
-				},
-			),
-		)],
-		vec![(
-			"backup".into(),
-			provider(
-				"backup",
-				SimpleBackendReference::Backend(strng::format!("/{}", upstream.address())),
-			),
-		)],
-	]);
-	let t = setup_proxy_test("{}")
-		.unwrap()
-		.with_backend(*upstream.address())
-		.with_bind(simple_bind())
-		.with_raw_backend(
-			Backend::AI(
-				ResourceName::new("llm".into(), "".into()),
-				AIBackend::new(providers),
-			)
-			.into(),
-		)
-		.with_route(basic_named_route(strng::literal!("/llm")));
-	t.pi
-		.stores
-		.discovery
-		.sync_local(
-			vec![Service {
-				name: "empty".into(),
-				namespace: empty.namespace.clone(),
-				hostname: empty.hostname.clone(),
-				ports: std::collections::HashMap::from([(80, 80)]),
-				..Default::default()
-			}],
-			vec![],
-			Default::default(),
-		)
-		.unwrap();
-
-	let res = send_request_body(
-		t.serve_http(BIND_KEY),
-		::http::Method::POST,
-		"http://lo/v1/chat/completions",
-		include_bytes!("../../../llm/src/tests/requests/completions/basic.json"),
-	)
-	.await;
-	assert_eq!(res.status(), 200);
-	assert_eq!(upstream.received_requests().await.unwrap().len(), 1);
-}
-
-#[tokio::test]
-async fn provider_health_tracks_epp_failure_and_fail_open() {
-	use std::collections::HashMap;
-
-	use crate::http::ext_proc::{FailureMode, InferenceRouting, InferenceRoutingDestinationMode};
-	use crate::store::LocalWorkload;
-	use crate::test_helpers::proxymock::{
-		BIND_KEY, basic_named_route, body_mock, send_request_body, setup_proxy_test, simple_bind,
-	};
-	use crate::types::agent::{Backend, BackendTrafficPolicy, ResourceName};
-	use crate::types::discovery::{NamespacedHostname, Service, Workload};
-	use crate::types::loadbalancer::EndpointSet;
-
-	for mode in [FailureMode::FailClosed, FailureMode::FailOpen] {
-		let primary = body_mock(include_bytes!(
-			"../../../llm/src/tests/response/completions/basic.json"
-		))
-		.await;
-		let backup = body_mock(include_bytes!(
-			"../../../llm/src/tests/response/completions/basic.json"
-		))
-		.await;
-		let service = NamespacedHostname {
-			namespace: "default".into(),
-			hostname: "model.default.svc.cluster.local".into(),
-		};
-		let provider = |name: &str, provider_backend, inline_policies| NamedAIProvider {
-			name: name.into(),
-			provider: AIProvider::Custom(custom::Provider {
-				model_override: None,
-				provider_override: None,
-				formats: vec![custom::ProviderFormatConfig {
-					format: custom::ProviderFormat::Completions,
-					path: None,
-				}],
-			}),
-			provider_backend: Some(provider_backend),
-			host_override: None,
-			path_override: None,
-			path_prefix: None,
-			tokenize: false,
-			inline_policies,
-		};
-		let providers = EndpointSet::new(vec![
-			vec![(
-				"primary".into(),
-				provider(
-					"primary",
-					SimpleBackendReference::Service {
-						name: service.clone(),
-						port: 8000,
-					},
-					vec![BackendTrafficPolicy::InferenceRouting(InferenceRouting {
-						target: Arc::new(SimpleBackendReference::InlineBackend(Target::Address(
-							"127.0.0.1:1".parse().unwrap(),
-						))),
-						destination_mode: InferenceRoutingDestinationMode::Validated,
-						failure_mode: mode,
-					})],
-				),
-			)],
-			vec![(
-				"backup".into(),
-				provider(
-					"backup",
-					SimpleBackendReference::Backend(strng::format!("/{}", backup.address())),
-					vec![],
-				),
-			)],
-		]);
-		let primary_info = providers
-			.find_endpoint(|provider, info| (provider.name.as_str() == "primary").then(|| info.clone()))
-			.unwrap();
-		let t = setup_proxy_test("{}")
-			.unwrap()
-			.with_backend(*backup.address())
-			.with_bind(simple_bind())
-			.with_raw_backend(
-				Backend::AI(
-					ResourceName::new("llm".into(), "".into()),
-					AIBackend::new(providers),
-				)
-				.into(),
-			)
-			.with_route(basic_named_route(strng::literal!("/llm")));
-		let backend_addr = *primary.address();
-		t.pi
-			.stores
-			.discovery
-			.sync_local(
-				vec![Service {
-					name: "model".into(),
-					namespace: service.namespace.clone(),
-					hostname: service.hostname.clone(),
-					ports: HashMap::from([(8000, backend_addr.port())]),
-					..Default::default()
-				}],
-				vec![LocalWorkload {
-					workload: Workload {
-						uid: "model-wl".into(),
-						workload_ips: vec![backend_addr.ip()],
-						..Default::default()
-					},
-					services: HashMap::from([(
-						format!("default/{}", service.hostname),
-						HashMap::from([(8000, backend_addr.port())]),
-					)]),
-				}],
-				Default::default(),
-			)
-			.unwrap();
-
-		let send = || {
-			send_request_body(
-				t.serve_http(BIND_KEY),
-				::http::Method::POST,
-				"http://lo/v1/chat/completions",
-				include_bytes!("../../../llm/src/tests/requests/completions/basic.json"),
-			)
-		};
-		let first = send().await;
-		if mode == FailureMode::FailOpen {
-			assert_eq!(first.status(), 200);
-			assert_eq!(primary.received_requests().await.unwrap().len(), 1);
-			assert_eq!(primary_info.consecutive_failures(), 0);
-			assert_eq!(primary_info.times_ejected(), 0);
-		} else {
-			assert!(first.status().is_server_error());
-			assert_eq!(primary_info.consecutive_failures(), 1);
-			assert_eq!(primary_info.times_ejected(), 1);
-			let second = send().await;
-			assert_eq!(second.status(), 200);
-			assert_eq!(backup.received_requests().await.unwrap().len(), 1);
-		}
-	}
 }

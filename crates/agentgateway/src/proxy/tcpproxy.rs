@@ -22,11 +22,11 @@ use crate::{ProxyInputs, Stores, *};
 
 #[derive(Clone)]
 pub struct TCPProxy {
-	pub(super) bind_name: BindKey,
-	pub(super) inputs: Arc<ProxyInputs>,
-	pub(super) selected_listener: Arc<Listener>,
+	pub bind_name: BindKey,
+	pub inputs: Arc<ProxyInputs>,
+	pub selected_listener: Arc<Listener>,
 	#[allow(unused)]
-	pub(super) target_address: SocketAddr,
+	pub target_address: SocketAddr,
 }
 
 impl TCPProxy {

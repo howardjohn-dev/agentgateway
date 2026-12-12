@@ -11,6 +11,7 @@ resolver = "2"
 members = [
     "crates/agentgateway",
     "crates/agentgateway-app",
+    "crates/agentgateway-proxy",
     "crates/agentgateway-server",
     "crates/backend-tls",
     "crates/cache",
@@ -63,6 +64,7 @@ members = [
 default-members = [
     "crates/agentgateway",
     "crates/agentgateway-app",
+    "crates/agentgateway-proxy",
     "crates/agentgateway-server",
     "crates/backend-tls",
     "crates/cache",
@@ -157,6 +159,7 @@ agent-spiffe-test = { path = "crates/spiffe-test" }
 agent-tls = { path = "crates/tls", default-features = false }
 agent-xds = { path = "crates/xds" }
 agentgateway = { path = "crates/agentgateway" }
+agentgateway-proxy = { path = "crates/agentgateway-proxy", default-features = false }
 agentgateway-server = { path = "crates/agentgateway-server" }
 cel = { path = "crates/cel-fork/cel" }
 protos = { path = "crates/protos" }

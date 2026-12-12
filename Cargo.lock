@@ -991,7 +991,6 @@ dependencies = [
  "ipnet",
  "itertools 0.15.0",
  "jsonwebtoken",
- "libc",
  "mediatype",
  "multer",
  "num_cpus",
@@ -1061,6 +1060,7 @@ version = "0.0.0"
 dependencies = [
  "agent-core",
  "agentgateway",
+ "agentgateway-proxy",
  "agentgateway-server",
  "anyhow",
  "clap",
@@ -1074,6 +1074,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "agentgateway-proxy"
+version = "0.0.0"
+dependencies = [
+ "agent-core",
+ "agent-hbone",
+ "agent-http",
+ "agent-mcp-test",
+ "agent-policy-jwt",
+ "agent-spiffe",
+ "agent-spiffe-test",
+ "agentgateway",
+ "anyhow",
+ "assert_matches",
+ "async-trait",
+ "bytes",
+ "core_affinity",
+ "futures",
+ "futures-util",
+ "http",
+ "http-body",
+ "http-body-util",
+ "http-serde",
+ "hyper",
+ "hyper-util",
+ "itertools 0.15.0",
+ "jsonwebtoken",
+ "libc",
+ "prost-types",
+ "prost-wkt-types",
+ "protos",
+ "rand 0.10.4",
+ "reqwest 0.13.5",
+ "rmcp 3.9.0",
+ "rstest",
+ "rustls",
+ "rustls-pki-types",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tonic",
+ "tower",
+ "tracing",
+ "uuid",
+ "wiremock",
+]
+
+[[package]]
 name = "agentgateway-server"
 version = "0.0.0"
 dependencies = [
@@ -1083,6 +1133,7 @@ dependencies = [
  "agent-pool",
  "agent-xds",
  "agentgateway",
+ "agentgateway-proxy",
  "anyhow",
  "assert_matches",
  "async-trait",

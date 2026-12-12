@@ -9,12 +9,10 @@ mod hyper_tower;
 pub mod oteltracemock;
 #[cfg(any(test, feature = "internal_benches"))]
 mod policy;
-pub mod proxymock;
 pub mod ratelimitmock;
 pub mod shared_ca;
 pub use common::MockInstance;
-#[cfg(test)]
-pub(crate) use common::spawn_service;
+pub use common::spawn_service;
 #[cfg(any(test, feature = "internal_benches"))]
 pub use policy::{policy_client, test_policy};
 
@@ -111,6 +109,48 @@ mod common {
 			handle: task,
 		}
 	}
+}
+
+pub fn proxy_inputs() -> std::sync::Arc<crate::ProxyInputs> {
+	agent_core::telemetry::testing::setup_test_logging();
+	let config = crate::config::parse_config("{}".to_owned(), None).expect("proxy test harness");
+	proxy_inputs_with_config(config, None)
+}
+
+pub fn proxy_inputs_with_config(
+	mut config: crate::Config,
+	spiffe: Option<std::sync::Arc<crate::control::spiffe::SpiffeClient>>,
+) -> std::sync::Arc<crate::ProxyInputs> {
+	use crate::{ProxyInputs, client, llm::catalog, mcp, store::Stores};
+	use agent_core::metrics;
+	use prometheus_client::registry::Registry;
+	use std::sync::Arc;
+	// Mock backends listen on loopback.
+	config.backend.allow_dynamic_loopback = true;
+	agent_core::telemetry::testing::setup_test_logging();
+	crate::crypto::init();
+	let encoder = config.session_encoder.clone();
+	let histogram_mode = config.histograms;
+	let stores = Stores::new(config.ipv6_enabled, config.threading_mode);
+	let client = client::Client::new(&config.dns, None, config.backend.clone(), None);
+	Arc::new(ProxyInputs {
+		cfg: Arc::new(config),
+		stores: stores.clone(),
+		metrics: Arc::new(crate::metrics::Metrics::new(
+			metrics::sub_registry(&mut Registry::default()),
+			Default::default(),
+			histogram_mode,
+		)),
+		model_catalog: catalog::ModelCatalog::empty(),
+		admin: None,
+		stats: None,
+		upstream: client.clone(),
+		ca: None,
+		spiffe,
+
+		mcp_state: mcp::App::new(stores.clone(), encoder),
+		admission: Default::default(),
+	})
 }
 
 #[cfg(test)]
