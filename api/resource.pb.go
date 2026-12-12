@@ -7,11 +7,11 @@
 package api
 
 import (
+	workloadapi "github.com/agentgateway/agentgateway/api/workloadapi"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	structpb "google.golang.org/protobuf/types/known/structpb"
-	workloadapi "istio.io/istio/pkg/workloadapi"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"

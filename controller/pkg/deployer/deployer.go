@@ -9,12 +9,7 @@ import (
 	"io"
 	"slices"
 
-	"helm.sh/helm/v4/pkg/action"
-	chartv2 "helm.sh/helm/v4/pkg/chart/v2"
-	"helm.sh/helm/v4/pkg/release"
-	"helm.sh/helm/v4/pkg/storage"
-	"helm.sh/helm/v4/pkg/storage/driver"
-	"istio.io/istio/pkg/util/sets"
+	client "github.com/agentgateway/krt/kube/object"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -23,12 +18,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/yaml"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	inf "sigs.k8s.io/gateway-api-inference-extension/api/v1"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient"
 	"github.com/agentgateway/agentgateway/controller/pkg/logging"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/kubeutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
@@ -72,7 +67,7 @@ type Patcher func(client apiclient.Client, fieldManager string, gvr schema.Group
 type Deployer struct {
 	agwControllerName                    string
 	agwGatewayClassName                  string
-	agentgatewayChart                    *chartv2.Chart
+	agentgatewayChart                    *ProxyChart
 	scheme                               *runtime.Scheme
 	client                               apiclient.Client
 	helmValues                           HelmValuesGenerator
@@ -95,12 +90,12 @@ func WithGVKToGVRMapper(m map[schema.GroupVersionKind]schema.GroupVersionResourc
 	}
 }
 
-// NewDeployerWithMultipleCharts creates a new gateway deployer that supports both envoy and agentgateway charts
+// NewDeployerWithMultipleCharts creates a new gateway deployer.
 func NewDeployerWithMultipleCharts(
 	agwControllerName, agwGatewayClassName string,
 	scheme *runtime.Scheme,
 	client apiclient.Client,
-	agentgatewayChart *chartv2.Chart,
+	agentgatewayChart *ProxyChart,
 	hvg HelmValuesGenerator,
 	helmReleaseNameAndNamespaceGenerator func(obj client.Object) (string, string),
 	opts ...Option,
@@ -151,9 +146,7 @@ func (d *Deployer) RenderChartToObjects(ns, name string, vals map[string]any) ([
 	return objs, nil
 }
 
-// RenderToObjects relies on a `helm install` to render the Chart with the injected values
-// It returns the list of Objects that are rendered, and an optional error if rendering failed,
-// or converting the rendered manifests to objects failed.
+// RenderToObjects renders the proxy templates and decodes the resulting Kubernetes objects.
 func (d *Deployer) RenderToObjects(ns, name string, vals map[string]any) ([]client.Object, error) {
 	manifest, err := d.RenderManifest(ns, name, vals)
 	if err != nil {
@@ -162,38 +155,9 @@ func (d *Deployer) RenderToObjects(ns, name string, vals map[string]any) ([]clie
 
 	objs, err := ConvertYAMLToObjects(d.scheme, manifest)
 	if err != nil {
-		return nil, fmt.Errorf("failed to convert helm manifest yaml to objects for %s.%s: %w", ns, name, err)
+		return nil, fmt.Errorf("failed to decode proxy manifest for %s.%s: %w", ns, name, err)
 	}
 	return objs, nil
-}
-
-func (d *Deployer) RenderManifest(ns, name string, vals map[string]any) ([]byte, error) {
-	mem := driver.NewMemory()
-	mem.SetNamespace(ns)
-	cfg := &action.Configuration{
-		Releases: storage.Init(mem),
-	}
-	install := action.NewInstall(cfg)
-	install.Namespace = ns
-	install.ReleaseName = name
-
-	// We rely on the Install object in client-side dry-run mode.
-	// This means that there is no i/o (i.e. no reads/writes to k8s) that would need to be cancelled.
-	// This essentially guarantees that this function terminates quickly and doesn't block the rest of the controller.
-	install.DryRunStrategy = action.DryRunClient
-	installCtx := context.Background()
-
-	chartToUse := d.agentgatewayChart
-
-	rel, err := install.RunWithContext(installCtx, chartToUse, vals)
-	if err != nil {
-		return nil, fmt.Errorf("failed to render helm chart for %s.%s: %w", ns, name, err)
-	}
-	accessor, err := release.NewAccessor(rel)
-	if err != nil {
-		return nil, fmt.Errorf("failed to render helm chart for %s.%s: %w", ns, name, err)
-	}
-	return []byte(accessor.Manifest()), nil
 }
 
 // GetObjsToDeploy does the following:

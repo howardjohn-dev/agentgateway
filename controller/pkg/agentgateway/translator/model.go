@@ -9,13 +9,14 @@ import (
 	udpa "github.com/cncf/xds/go/udpa/type/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"istio.io/istio/pkg/config/schema/kind"
-	"istio.io/istio/pkg/util/hash"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
+
+	"github.com/agentgateway/agentgateway/controller/pkg/config/schema/kind"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/hash"
 )
 
 // Statically link protobuf descriptors from UDPA
@@ -33,7 +34,7 @@ type ConfigKey struct {
 
 func (key ConfigKey) HashCode() ConfigHash {
 	h := hash.New()
-	h.Write([]byte{byte(key.Kind)})
+	h.WriteString(key.Kind.String())
 	// Add separator / to avoid collision.
 	h.WriteString("/")
 	h.WriteString(key.Namespace)

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"istio.io/istio/pkg/slices"
 	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/util/sets"
 
+	"github.com/agentgateway/agentgateway/controller/pkg/slices"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
 
@@ -33,13 +33,15 @@ func TestDependencies(t *testing.T) {
 		{
 			entrypoint: "cmd/agentgateway",
 			tag:        "agent",
-			denied:     []string{},
-			wantToDeny: []string{
-				`^github\.com/fatih/color`,
+			denied: []string{
 				`^helm\.sh/helm/v4`,
-				`^sigs\.k8s\.io/controller-runtime/pkg/client`,
-				`^github\.com/pmezard/go-difflib`,
+				`^sigs\.k8s\.io/controller-runtime`,
 				`^testing$`,
+				`^istio\.io/istio/`,
+				`^k8s\.io/client-go/(kubernetes|discovery)(/|$)`,
+			},
+			wantToDeny: []string{
+				`^github\.com/pmezard/go-difflib`,
 			},
 		},
 	}

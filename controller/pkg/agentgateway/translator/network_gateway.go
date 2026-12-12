@@ -1,9 +1,10 @@
 package translator
 
 import (
-	"istio.io/istio/pkg/cluster"
-	"istio.io/istio/pkg/network"
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/agentgateway/agentgateway/controller/pkg/cluster"
+	"github.com/agentgateway/agentgateway/controller/pkg/network"
 )
 
 // NetworkGateway represents a gateway that provides connectivity to a specific network

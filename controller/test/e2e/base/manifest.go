@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	client "github.com/agentgateway/krt/kube/object"
 	"istio.io/istio/pkg/test"
 	istioassert "istio.io/istio/pkg/test/util/assert"
 	"istio.io/istio/pkg/test/util/yml"
@@ -19,7 +20,6 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer/yaml"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	apitests "github.com/agentgateway/agentgateway/controller/api/tests"

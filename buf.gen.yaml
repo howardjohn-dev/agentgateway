@@ -2,10 +2,14 @@ version: v1
 plugins:
 - name: go
   out: api
-  opt: paths=source_relative
+  opt: &go_options
+  - module=github.com/agentgateway/agentgateway/api
+  - Mresource.proto=github.com/agentgateway/agentgateway/api
+  - Mext_mcp.proto=github.com/agentgateway/agentgateway/api
+  - Mworkload.proto=github.com/agentgateway/agentgateway/api/workloadapi
 - name: go-grpc
   out: api
-  opt: paths=source_relative
+  opt: *go_options
 - name: golang-jsonshim
   out: api
-  opt: paths=source_relative
+  opt: *go_options

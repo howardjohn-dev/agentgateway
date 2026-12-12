@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	client "github.com/agentgateway/krt/kube/object"
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 	"sigs.k8s.io/yaml"
 
@@ -22,6 +22,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/envutils"
+	"github.com/agentgateway/agentgateway/controller/pkg/utils/kubeutils"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
 
@@ -122,7 +123,7 @@ func ExtractCommonObjs(t *testing.T, objs []client.Object) ([]client.Object, *gw
 		switch obj := objs[i].(type) {
 		case *gwv1.Gateway:
 			if gtw != nil {
-				t.Log("found extraneous Gateway in input manifests", client.ObjectKeyFromObject(obj).String())
+				t.Log("found extraneous Gateway in input manifests", kubeutils.NamespacedNameFrom(obj).String())
 				t.Fail()
 			}
 			gtw = obj

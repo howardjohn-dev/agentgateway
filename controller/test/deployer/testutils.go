@@ -1,10 +1,10 @@
 package deployer
 
 import (
-	"istio.io/istio/pkg/kube"
+	"github.com/agentgateway/krt/kube"
+	client "github.com/agentgateway/krt/kube/object"
 	"istio.io/istio/pkg/test"
 	"istio.io/istio/pkg/test/util/assert"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	apisettings "github.com/agentgateway/agentgateway/controller/api/settings"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/plugins"

@@ -1,13 +1,12 @@
 package status
 
 import (
+	"fmt"
+	"log/slog"
 	"sync"
 
-	"istio.io/istio/pkg/config"
-	"istio.io/istio/pkg/kube/controllers"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/log"
-	"istio.io/istio/pkg/slices"
+	"github.com/agentgateway/krt"
+	"github.com/agentgateway/krt/controllers"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	inf "sigs.k8s.io/gateway-api-inference-extension/api/v1"
@@ -15,6 +14,8 @@ import (
 	gwxv1a1 "sigs.k8s.io/gateway-api/apisx/v1alpha1"
 
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
+	"github.com/agentgateway/agentgateway/controller/pkg/config"
+	"github.com/agentgateway/agentgateway/controller/pkg/slices"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
 
@@ -87,7 +88,7 @@ func RegisterStatus[I controllers.Object, IS any](s *StatusCollections, statusCo
 				// Note: the Equals() function on ObjectWithStatus does not compare these. It only compares "old live + desired" == "new live + desired".
 				// So if either the live OR the desired status changes, this callback will trigger.
 				// Here, we do smarter filtering and can just check whether we meet the desired state.
-				log.Debugf("suppress change for %v %v", l.ResourceName(), l.Obj.GetResourceVersion())
+				slog.Debug("suppressing status change", "resource", l.ResourceName(), "version", l.Obj.GetResourceVersion())
 				return
 			}
 			status := &l.Status
@@ -97,7 +98,7 @@ func RegisterStatus[I controllers.Object, IS any](s *StatusCollections, statusCo
 				status = &empty
 			}
 			enqueueStatus(statusWriter, l.Obj, status, s.extraGVKs)
-			log.Debugf("Enqueued status update for %v %v: %v", l.ResourceName(), l.Obj.GetResourceVersion(), status)
+			slog.Debug("enqueued status update", "resource", l.ResourceName(), "version", l.Obj.GetResourceVersion(), "status", status)
 		})
 		return h
 	}
@@ -158,7 +159,7 @@ func enqueueStatus[T any](sw WorkerQueue, obj controllers.Object, ws T, extraGVK
 		}
 	}
 	if res.GroupVersionKind.Empty() {
-		log.Warnf("enqueueStatus unknown external type %T", obj)
+		slog.Warn("unknown external status type", "type", fmt.Sprintf("%T", obj))
 	} else {
 		sw.Push(res, ws)
 	}

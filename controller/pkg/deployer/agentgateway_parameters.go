@@ -9,16 +9,15 @@ import (
 	"maps"
 	"strings"
 
-	"istio.io/istio/pkg/kube/kclient"
-	"istio.io/istio/pkg/util/smallset"
+	"github.com/agentgateway/krt/kclient"
+	"github.com/agentgateway/krt/kube"
+	client "github.com/agentgateway/krt/kube/object"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/sets"
-	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
@@ -26,6 +25,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer/strategicpatch"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/collections"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/smallset"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
 
@@ -278,8 +278,8 @@ func newAgentgatewayParametersHelmValuesGenerator(cli apiclient.Client, inputs *
 		gwClassClient:  kclient.NewFilteredDelayed[*gwv1.GatewayClass](cli, wellknown.GatewayClassGVR, filter),
 		secretClient:   secretClient,
 		inputs:         inputs,
-		sessionKeys:    NewSessionKeys(secretClient, cli.Kube()),
-		oidcCookieKeys: NewOIDCCookieKeys(secretClient, cli.Kube()),
+		sessionKeys:    NewSessionKeys(secretClient, cli),
+		oidcCookieKeys: NewOIDCCookieKeys(secretClient, cli),
 	}
 }
 
@@ -638,7 +638,7 @@ func validateSessionKey(key string) error {
 // environment variable.
 type SessionKeys struct {
 	secrets            kclient.Client[*corev1.Secret]
-	kube               kubernetes.Interface
+	kube               kube.ClientGetter
 	generate           func() (string, error)
 	envVar             string
 	secretName         func(gatewayName string) string
@@ -646,7 +646,7 @@ type SessionKeys struct {
 }
 
 // NewSessionKeys manages the key the proxy uses to encrypt session IDs.
-func NewSessionKeys(secrets kclient.Client[*corev1.Secret], kube kubernetes.Interface) *SessionKeys {
+func NewSessionKeys(secrets kclient.Client[*corev1.Secret], kube kube.ClientGetter) *SessionKeys {
 	return &SessionKeys{
 		secrets:            secrets,
 		kube:               kube,
@@ -658,7 +658,7 @@ func NewSessionKeys(secrets kclient.Client[*corev1.Secret], kube kubernetes.Inte
 }
 
 // NewOIDCCookieKeys manages the key the proxy uses to encrypt OIDC session cookies.
-func NewOIDCCookieKeys(secrets kclient.Client[*corev1.Secret], kube kubernetes.Interface) *SessionKeys {
+func NewOIDCCookieKeys(secrets kclient.Client[*corev1.Secret], kube kube.ClientGetter) *SessionKeys {
 	return &SessionKeys{
 		secrets:            secrets,
 		kube:               kube,
@@ -693,7 +693,7 @@ func (s *SessionKeys) Get(ctx context.Context, gw *gwv1.Gateway) (string, error)
 		return "", fmt.Errorf("generated invalid key for %s/%s: %w", gw.Namespace, name, err)
 	}
 
-	secrets := s.kube.CoreV1().Secrets(gw.Namespace)
+	secrets := kube.GetClient[*corev1.Secret, *corev1.SecretList](s.kube, gw.Namespace)
 	created, err := secrets.Create(ctx, newSessionKeySecret(gw, name, key), metav1.CreateOptions{})
 	if err == nil {
 		return sessionKeyFromSecret(created)
@@ -759,7 +759,8 @@ func (s *SessionKeys) sessionKeyFromOwnedSecret(
 			break
 		}
 	}
-	updated, err = s.kube.CoreV1().Secrets(secret.Namespace).Update(ctx, updated, metav1.UpdateOptions{})
+	secrets := kube.GetClient[*corev1.Secret, *corev1.SecretList](s.kube, secret.Namespace)
+	updated, err = secrets.Update(ctx, updated, metav1.UpdateOptions{})
 	if err != nil {
 		return "", fmt.Errorf("failed to update key secret %s/%s owner: %w", secret.Namespace, secret.Name, err)
 	}

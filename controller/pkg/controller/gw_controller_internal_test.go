@@ -7,27 +7,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agentgateway/krt"
+	"github.com/agentgateway/krt/kclient"
+	"github.com/agentgateway/krt/kube"
+	client "github.com/agentgateway/krt/kube/object"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"istio.io/istio/pkg/config/schema/gvr"
-	"istio.io/istio/pkg/kube"
-	"istio.io/istio/pkg/kube/kclient"
-	"istio.io/istio/pkg/kube/krt"
 	"istio.io/istio/pkg/test"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
-	k8sfake "k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 	"k8s.io/client-go/tools/cache"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	agwplugins "github.com/agentgateway/agentgateway/controller/pkg/agentgateway/plugins"
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient/fake"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/schema/gvr"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/collections"
 	"github.com/agentgateway/agentgateway/controller/pkg/reports"
@@ -172,7 +171,7 @@ func testGatewayDeploymentFailure(t *testing.T, postProcessErr, wantErr error, w
 		},
 	}
 	fakeClient := fake.NewClient(t, gw, gwc)
-	fakeClient.Kube().(*k8sfake.Clientset).PrependReactor("create", "secrets",
+	fakeClient.Fake().PrependReactor("create", "secrets",
 		func(k8stesting.Action) (bool, runtime.Object, error) {
 			return true, nil, errors.New("api server unavailable")
 		})

@@ -4,19 +4,13 @@ import (
 	"context"
 	"fmt"
 	"iter"
+	"log/slog"
 	"reflect"
 	"strings"
 
+	"github.com/agentgateway/krt"
+	"github.com/agentgateway/krt/controllers"
 	networkingclient "istio.io/client-go/pkg/apis/networking/v1"
-	"istio.io/istio/pkg/config"
-	"istio.io/istio/pkg/kube/controllers"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/log"
-	"istio.io/istio/pkg/ptr"
-	"istio.io/istio/pkg/slices"
-	"istio.io/istio/pkg/util/protomarshal"
-	"istio.io/istio/pkg/util/sets"
-	"istio.io/istio/pkg/workloadapi"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -25,15 +19,21 @@ import (
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/api"
+	"github.com/agentgateway/agentgateway/api/workloadapi"
 	apisettings "github.com/agentgateway/agentgateway/controller/api/settings"
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	agwir "github.com/agentgateway/agentgateway/controller/pkg/agentgateway/ir"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/plugins"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/utils"
+	"github.com/agentgateway/agentgateway/controller/pkg/config"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/reporter"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
 	"github.com/agentgateway/agentgateway/controller/pkg/reports"
+	"github.com/agentgateway/agentgateway/controller/pkg/slices"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/status"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/protomarshal"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
 
@@ -310,7 +310,7 @@ func buildDelegatedHTTPRoutes(
 			for n, rule := range obj.Spec.Rules {
 				route, err := ConvertHTTPRouteToAgw(ctx, rule, obj, n)
 				if err != nil {
-					log.Warnf("skipping delegated route %s/%s rule %d: %v", obj.Namespace, obj.Name, n, err)
+					slog.Warn("skipping delegated route", "namespace", obj.Namespace, "name", obj.Name, "rule", n, "error", err)
 					continue
 				}
 				route.ListenerKey = ""
@@ -866,7 +866,7 @@ func resourceMapper(t any, parent RouteParentReference) *api.Resource {
 
 		return ToAgwResource(AgwRoute{Route: inner})
 	default:
-		log.Fatalf("unknown route kind %T", t)
+		panic(fmt.Sprintf("unknown route kind %T", t))
 		return nil
 	}
 }
@@ -1327,7 +1327,7 @@ func GetBackendRef[I any](spec I) (schema.GroupKind, *gwv1.Namespace, gwv1.Objec
 	case gwv1.BackendRef:
 		return NormalizeReference(t.Group, t.Kind, wellknown.ServiceGVK.GroupKind()), t.Namespace, t.Name
 	default:
-		log.Fatalf("unknown GetBackendRef type %T", t)
+		panic(fmt.Sprintf("unknown GetBackendRef type %T", t))
 		return schema.GroupKind{}, nil, ""
 	}
 }

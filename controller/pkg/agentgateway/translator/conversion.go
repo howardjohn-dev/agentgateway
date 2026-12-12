@@ -8,18 +8,10 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/agentgateway/krt"
+	"github.com/agentgateway/krt/controllers"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"istio.io/api/annotation"
-	"istio.io/istio/pilot/pkg/model/kstatus"
-	"istio.io/istio/pkg/config/host"
-	"istio.io/istio/pkg/config/protocol"
-	"istio.io/istio/pkg/config/schema/gvk"
-	"istio.io/istio/pkg/kube/controllers"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/log"
-	"istio.io/istio/pkg/ptr"
-	"istio.io/istio/pkg/slices"
-	"istio.io/istio/pkg/util/sets"
 	certificatesv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -34,7 +26,14 @@ import (
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/plugins"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/utils"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/host"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/protocol"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/schema/gvk"
+	"github.com/agentgateway/agentgateway/controller/pkg/model/kstatus"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/reporter"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
+	"github.com/agentgateway/agentgateway/controller/pkg/slices"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/kubeutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
@@ -1956,7 +1955,7 @@ func GetCommonRouteInfo(spec any) ([]gwv1.ParentReference, []gwv1.Hostname, sche
 	case *agentgateway.AgentgatewayModel:
 		return t.Spec.ParentRefs, nil, modelGVK(t)
 	default:
-		log.Fatalf("unknown type %T", t)
+		panic(fmt.Sprintf("unknown type %T", t))
 		return nil, nil, schema.GroupVersionKind{}
 	}
 }

@@ -4,24 +4,22 @@ import (
 	"context"
 	"net"
 	"testing"
+	"time"
 
+	"github.com/agentgateway/krt"
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	discovery "github.com/envoyproxy/go-control-plane/envoy/service/discovery/v3"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/structpb"
-	"istio.io/istio/pilot/pkg/model"
-	istioxds "istio.io/istio/pilot/pkg/xds"
-	"istio.io/istio/pkg/kube"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/test"
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/workloadapi"
 	"k8s.io/apimachinery/pkg/types"
 
 	"github.com/agentgateway/agentgateway/api"
+	"github.com/agentgateway/agentgateway/api/workloadapi"
 	agwir "github.com/agentgateway/agentgateway/controller/pkg/agentgateway/ir"
+	"github.com/agentgateway/agentgateway/controller/pkg/model"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/krtxds"
@@ -39,7 +37,7 @@ func NewFakeDiscoveryServer(t *testing.T, initialAddress ...syncer.Address) Fake
 	return NewFakeDiscoveryServerWith(t, initialAddress, nil)
 }
 func NewFakeDiscoveryServerWith(t *testing.T, initialAddress []syncer.Address, initialResource []agwir.AgwResource) Fake {
-	stop := test.NewStop(t)
+	stop := t.Context().Done()
 	opts := krtutil.NewKrtOptions(stop, new(krt.DebugHandler))
 	xdsAddress := krt.NewMutableCollection[syncer.Address](nil, initialAddress, opts.ToOptions("address")...)
 	xdsResource := krt.NewMutableCollection[agwir.AgwResource](nil, initialResource, opts.ToOptions("resource")...)
@@ -55,7 +53,7 @@ func NewFakeDiscoveryServerWith(t *testing.T, initialAddress []syncer.Address, i
 	s.Start(stop)
 	xdsAddress.WaitUntilSynced(stop)
 	xdsResource.WaitUntilSynced(stop)
-	kube.WaitForCacheSync("test", stop, s.IsServerReady)
+	require.Eventually(t, s.IsServerReady, time.Second, time.Millisecond)
 	// Wait for the initial data's debounce to complete before connecting.
 	// If we connect before it fires, the client will receive both the request
 	// response AND the debounce push, causing spurious test failures.
@@ -93,20 +91,90 @@ func (f Fake) EnsureSynced() {
 	f.Server.EnsureSynced()
 }
 
-// ConnectDeltaADS starts a Delta ADS connection to the server. It will automatically be cleaned up when the test ends
-func (f Fake) ConnectDeltaADS() *istioxds.DeltaAdsTest {
-	//nolint:staticcheck // for testing
-	conn, err := grpc.Dial("buffcon",
+type deltaClient struct {
+	t         *testing.T
+	stream    discovery.AggregatedDiscoveryService_DeltaAggregatedResourcesClient
+	typeURL   string
+	responses chan *discovery.DeltaDiscoveryResponse
+	cleanup   func()
+}
+
+func (f Fake) ConnectDeltaADS(typeURL string) *deltaClient {
+	f.t.Helper()
+	conn, err := grpc.NewClient("passthrough:///bufconn",
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		//nolint:staticcheck // for testing
-		grpc.WithBlock(),
-		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
-			return f.BufListener.Dial()
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			return f.BufListener.DialContext(ctx)
 		}))
-	if err != nil {
-		f.t.Fatalf("failed to connect: %v", err)
+	require.NoError(f.t, err)
+	ctx, cancel := context.WithCancel(f.t.Context())
+	f.t.Cleanup(func() {
+		cancel()
+		_ = conn.Close()
+	})
+	stream, err := discovery.NewAggregatedDiscoveryServiceClient(conn).DeltaAggregatedResources(ctx)
+	require.NoError(f.t, err)
+	ads := &deltaClient{t: f.t, stream: stream, typeURL: typeURL, responses: make(chan *discovery.DeltaDiscoveryResponse), cleanup: cancel}
+	go func() {
+		defer close(ads.responses)
+		for {
+			response, err := stream.Recv()
+			if err != nil {
+				if ctx.Err() == nil {
+					f.t.Errorf("ADS stream failed: %v", err)
+				}
+				return
+			}
+			select {
+			case ads.responses <- response:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return ads
+}
+
+func (c *deltaClient) Request(req *discovery.DeltaDiscoveryRequest) {
+	c.t.Helper()
+	if req == nil {
+		req = &discovery.DeltaDiscoveryRequest{}
 	}
-	return istioxds.NewDeltaAdsTest(f.t, conn)
+	req.TypeUrl = c.typeURL
+	if req.Node == nil {
+		req.Node = &core.Node{Id: "test"}
+	}
+	require.NoError(c.t, c.stream.Send(req))
+}
+
+func (c *deltaClient) ExpectResponse() *discovery.DeltaDiscoveryResponse {
+	c.t.Helper()
+	select {
+	case response := <-c.responses:
+		require.NotNil(c.t, response)
+		return response
+	case <-time.After(time.Second):
+		c.t.Fatal("timed out waiting for a delta response")
+		return nil
+	}
+}
+
+func (c *deltaClient) ExpectNoResponse() {
+	c.t.Helper()
+	select {
+	case response := <-c.responses:
+		c.t.Fatalf("unexpected delta response: %v", response)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+func (c *deltaClient) RequestResponseAck(req *discovery.DeltaDiscoveryRequest) *discovery.DeltaDiscoveryResponse {
+	c.t.Helper()
+	c.Request(req)
+	response := c.ExpectResponse()
+	require.NotZero(c.t, len(response.Resources)+len(response.RemovedResources))
+	c.Request(&discovery.DeltaDiscoveryRequest{Node: req.GetNode(), ResponseNonce: response.Nonce})
+	return response
 }
 
 var (
@@ -117,20 +185,22 @@ var (
 
 func TestEmptyXDS(t *testing.T) {
 	s := NewFakeDiscoveryServer(t)
-	ads := s.ConnectDeltaADS().WithType(krtxds.TargetTypeAddressUrl)
+	ads := s.ConnectDeltaADS(krtxds.TargetTypeAddressUrl)
 	ads.Request(nil)
-	ads.ExpectEmptyResponse()
+	resp := ads.ExpectResponse()
+	require.Empty(t, resp.Resources)
+	require.Empty(t, resp.RemovedResources)
 }
 
 func TestXDS(t *testing.T) {
 	s := NewFakeDiscoveryServer(t, testWorkload1)
-	ads := s.ConnectDeltaADS().WithType(krtxds.TargetTypeAddressUrl)
+	ads := s.ConnectDeltaADS(krtxds.TargetTypeAddressUrl)
 	ads.RequestResponseAck(nil)
 }
 
 func TestXDSUpdate(t *testing.T) {
 	s := NewFakeDiscoveryServer(t, testWorkload1)
-	ads := s.ConnectDeltaADS().WithType(krtxds.TargetTypeAddressUrl)
+	ads := s.ConnectDeltaADS(krtxds.TargetTypeAddressUrl)
 	ads.RequestResponseAck(nil)
 
 	wl1Updated := syncer.Address{
@@ -138,14 +208,14 @@ func TestXDSUpdate(t *testing.T) {
 	}
 	s.Addresses.UpdateObject(wl1Updated)
 	resp := ads.ExpectResponse()
-	assert.Equal(t, len(resp.Resources), 1)
-	assert.Equal(t, len(resp.RemovedResources), 0)
+	require.Equal(t, len(resp.Resources), 1)
+	require.Equal(t, len(resp.RemovedResources), 0)
 	ads.ExpectNoResponse()
 
 	s.Addresses.DeleteObject("wl1")
 	resp = ads.ExpectResponse()
-	assert.Equal(t, len(resp.Resources), 0)
-	assert.Equal(t, len(resp.RemovedResources), 1)
+	require.Equal(t, len(resp.Resources), 0)
+	require.Equal(t, len(resp.RemovedResources), 1)
 }
 
 func TestXDSPerGateway(t *testing.T) {
@@ -157,16 +227,16 @@ func TestXDSPerGateway(t *testing.T) {
 			Resource: &api.Resource{Kind: &api.Resource_Bind{Bind: &api.Bind{Key: "shared", Port: port}}},
 		}
 	}
-	connect := func(s Fake, gw types.NamespacedName) *istioxds.DeltaAdsTest {
+	connect := func(s Fake, gw types.NamespacedName) *deltaClient {
 		role := gw.Namespace + krtxds.KeyDelimiter + gw.Name
 		metadata, err := structpb.NewStruct(map[string]any{krtxds.RoleKey: role})
-		assert.NoError(t, err)
-		ads := s.ConnectDeltaADS().WithType(krtxds.TargetTypeResourceUrl)
+		require.NoError(t, err)
+		ads := s.ConnectDeltaADS(krtxds.TargetTypeResourceUrl)
 		resp := ads.RequestResponseAck(&discovery.DeltaDiscoveryRequest{
 			Node: &core.Node{Id: role, Metadata: metadata},
 		})
-		assert.Equal(t, len(resp.Resources), 1)
-		assert.Equal(t, resp.Resources[0].Name, "bind/shared")
+		require.Equal(t, len(resp.Resources), 1)
+		require.Equal(t, resp.Resources[0].Name, "bind/shared")
 		return ads
 	}
 
@@ -177,13 +247,13 @@ func TestXDSPerGateway(t *testing.T) {
 
 	s.Resources.UpdateObject(bind(gwA, 81))
 	resp := a.ExpectResponse()
-	assert.Equal(t, len(resp.Resources), 1)
-	assert.Equal(t, len(resp.RemovedResources), 0)
+	require.Equal(t, len(resp.Resources), 1)
+	require.Equal(t, len(resp.RemovedResources), 0)
 
 	s.Resources.DeleteObject("default/gw-a/bind/shared")
 	resp = a.ExpectResponse()
-	assert.Equal(t, len(resp.Resources), 0)
-	assert.Equal(t, resp.RemovedResources, []string{"bind/shared"})
+	require.Equal(t, len(resp.Resources), 0)
+	require.Equal(t, resp.RemovedResources, []string{"bind/shared"})
 
 	// Changes for another gateway are not pushed.
 	b.ExpectNoResponse()
@@ -195,14 +265,14 @@ func TestXDSDisconnect(t *testing.T) {
 			Workload: new(syncer.PrecomputeWorkload(model.WorkloadInfo{Workload: &workloadapi.Workload{Uid: "stable"}})),
 		}
 		s := NewFakeDiscoveryServer(t, testWorkload1, stable)
-		ads := s.ConnectDeltaADS().WithType(krtxds.TargetTypeAddressUrl)
+		ads := s.ConnectDeltaADS(krtxds.TargetTypeAddressUrl)
 		initial := ads.RequestResponseAck(nil)
 		initialVersions := make(map[string]string, len(initial.Resources))
 		for _, resource := range initial.Resources {
-			assert.Equal(t, resource.Version != "", true)
+			require.Equal(t, resource.Version != "", true)
 			initialVersions[resource.Name] = resource.Version
 		}
-		ads.Cleanup()
+		ads.cleanup()
 
 		wl2 := syncer.Address{
 			Workload: new(syncer.PrecomputeWorkload(model.WorkloadInfo{Workload: &workloadapi.Workload{Uid: "wl2", ClusterId: "cluster1"}})),
@@ -210,11 +280,11 @@ func TestXDSDisconnect(t *testing.T) {
 		s.Addresses.DeleteObject("wl1")
 		s.Addresses.UpdateObject(wl2)
 
-		assert.EventuallyEqual(t, func() bool {
+		require.Eventually(t, func() bool {
 			col := s.Server.Collections[krtxds.TargetTypeAddressUrl].(krtxds.CollectionGenerator).Col
 			return col.GetKey("wl2") != nil && col.GetKey("wl1") == nil
-		}, true)
-		ads = s.ConnectDeltaADS().WithType(krtxds.TargetTypeAddressUrl)
+		}, time.Second, time.Millisecond)
+		ads = s.ConnectDeltaADS(krtxds.TargetTypeAddressUrl)
 		ads.Request(&discovery.DeltaDiscoveryRequest{
 			ResourceNamesSubscribe:   []string{"*"},
 			ResourceNamesUnsubscribe: []string{"*"},
@@ -222,10 +292,10 @@ func TestXDSDisconnect(t *testing.T) {
 		})
 		resp := ads.ExpectResponse()
 		// We should see wl1 deleted and wl2 added, while stable is not resent.
-		assert.Equal(t, len(resp.Resources), 1)
-		assert.Equal(t, resp.Resources[0].Name, "wl2")
-		assert.Equal(t, len(resp.RemovedResources), 1)
-		assert.Equal(t, resp.RemovedResources[0], "wl1")
+		require.Equal(t, len(resp.Resources), 1)
+		require.Equal(t, resp.Resources[0].Name, "wl2")
+		require.Equal(t, len(resp.RemovedResources), 1)
+		require.Equal(t, resp.RemovedResources[0], "wl1")
 	})
 	t.Run("resource", func(t *testing.T) {
 		bind1 := agwir.AgwResource{
@@ -234,9 +304,9 @@ func TestXDSDisconnect(t *testing.T) {
 			},
 		}
 		s := NewFakeDiscoveryServerWith(t, nil, []agwir.AgwResource{bind1})
-		ads := s.ConnectDeltaADS().WithType(krtxds.TargetTypeResourceUrl)
+		ads := s.ConnectDeltaADS(krtxds.TargetTypeResourceUrl)
 		ads.RequestResponseAck(nil)
-		ads.Cleanup()
+		ads.cleanup()
 
 		bind2 := agwir.AgwResource{
 			Resource: &api.Resource{
@@ -246,11 +316,11 @@ func TestXDSDisconnect(t *testing.T) {
 		s.Resources.DeleteObject("bind/bind1")
 		s.Resources.UpdateObject(bind2)
 
-		assert.EventuallyEqual(t, func() bool {
+		require.Eventually(t, func() bool {
 			col := s.Server.Collections[krtxds.TargetTypeResourceUrl].(krtxds.CollectionGenerator).Col
 			return col.GetKey("//bind/bind2") != nil && col.GetKey("//bind/bind1") == nil
-		}, true)
-		ads = s.ConnectDeltaADS().WithType(krtxds.TargetTypeResourceUrl)
+		}, time.Second, time.Millisecond)
+		ads = s.ConnectDeltaADS(krtxds.TargetTypeResourceUrl)
 		ads.Request(&discovery.DeltaDiscoveryRequest{
 			ResourceNamesSubscribe:   []string{"*"},
 			ResourceNamesUnsubscribe: []string{"*"},
@@ -260,7 +330,7 @@ func TestXDSDisconnect(t *testing.T) {
 		})
 		resp := ads.ExpectResponse()
 		// We should see wl1 deleted, wl2 added
-		assert.Equal(t, len(resp.Resources), 1)
-		assert.Equal(t, len(resp.RemovedResources), 1)
+		require.Equal(t, len(resp.Resources), 1)
+		require.Equal(t, len(resp.RemovedResources), 1)
 	})
 }

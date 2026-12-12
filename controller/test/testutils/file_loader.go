@@ -10,12 +10,12 @@ import (
 	"path/filepath"
 	"strings"
 
+	client "github.com/agentgateway/krt/kube/object"
 	"github.com/ghodss/yaml"
 	"istio.io/istio/pkg/config/crd"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 

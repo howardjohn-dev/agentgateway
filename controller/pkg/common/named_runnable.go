@@ -1,6 +1,6 @@
 package common
 
-import "sigs.k8s.io/controller-runtime/pkg/manager"
+import "github.com/agentgateway/agentgateway/controller/pkg/manager"
 
 type NamedRunnable interface {
 	manager.Runnable

@@ -2,8 +2,9 @@ package meshconfig
 
 import (
 	meshapi "istio.io/api/mesh/v1alpha1"
-	"istio.io/istio/pkg/config/mesh"
 	corev1 "k8s.io/api/core/v1"
+
+	"github.com/agentgateway/agentgateway/controller/pkg/config/mesh"
 )
 
 const (
@@ -32,7 +33,7 @@ func ParseMeshConfigFromConfigMap(cm *corev1.ConfigMap) *meshapi.MeshConfig {
 	if !ok || yamlStr == "" {
 		return nil
 	}
-	mc, err := mesh.ApplyMeshConfig(yamlStr, mesh.DefaultMeshConfig())
+	mc, err := mesh.ParseMeshConfig(yamlStr)
 	if err != nil {
 		return nil
 	}

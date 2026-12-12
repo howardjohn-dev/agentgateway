@@ -8,7 +8,6 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
-	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
 const (
@@ -301,7 +300,10 @@ func Active() bool {
 // RegistererGatherer combines the Registerer and Gatherer interfaces from the
 // Prometheus metrics library.
 // These values can be used as metrics registries.
-type RegistererGatherer metrics.RegistererGatherer
+type RegistererGatherer interface {
+	prometheus.Registerer
+	prometheus.Gatherer
+}
 
 // Registry returns the global metrics registry.
 func Registry() RegistererGatherer {
@@ -316,22 +318,14 @@ func NewRegistry() RegistererGatherer {
 	return prometheus.NewRegistry()
 }
 
-// SetRegistry sets the global metrics registry.
-func SetRegistry(useBuiltinRegistry bool, r RegistererGatherer) {
-	registryLock.Lock()
-	defer registryLock.Unlock()
-
-	// Always point controller-runtime's metrics to our local registry,
-	// which already has process/go collectors and all init-registered metrics.
-	metrics.Registry = registry
-
+// SetRegistry replaces the global registry if an external one is supplied.
+func SetRegistry(_ bool, r RegistererGatherer) {
 	if isNil(r) {
-		// Keep using our local registry.
 		return
 	}
+	registryLock.Lock()
+	defer registryLock.Unlock()
 	registry = r
-	// Also update controller-runtime to use the external registry.
-	metrics.Registry = r
 }
 
 // isNil checks if the provided interface contains nil or a nil value.

@@ -3,8 +3,9 @@ package syncer
 import (
 	"testing"
 
-	"istio.io/istio/pkg/workloadapi"
 	inf "sigs.k8s.io/gateway-api-inference-extension/api/v1"
+
+	"github.com/agentgateway/agentgateway/api/workloadapi"
 )
 
 func TestToInferencePoolAppProtocol(t *testing.T) {

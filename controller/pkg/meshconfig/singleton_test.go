@@ -3,10 +3,9 @@ package meshconfig
 import (
 	"testing"
 
+	"github.com/agentgateway/krt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/test"
 	corev1 "k8s.io/api/core/v1"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
@@ -80,7 +79,7 @@ func TestNewSingletonTrustDomain(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stop := test.NewStop(t)
+			stop := t.Context().Done()
 			opts := krtutil.NewKrtOptions(stop, new(krt.DebugHandler))
 			cms := krt.NewStaticCollection(alwaysSynced{}, tt.cms, opts.ToOptions("test/ConfigMaps")...)
 			mc := NewSingleton(cms, tt.ns, tt.revision, opts.ToOptions("test/MeshConfig")...)

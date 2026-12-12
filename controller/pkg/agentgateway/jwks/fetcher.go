@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -13,10 +14,9 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
-	"istio.io/istio/pkg/util/sets"
-	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/remotehttp"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/ssrf"
 )
 
@@ -523,8 +523,7 @@ func (f *Fetcher) fetchDocument(ctx context.Context, source JwksSource) (string,
 }
 
 func (c *httpClientImpl) Fetch(ctx context.Context, target remotehttp.FetchTarget) ([]byte, error) {
-	log := log.FromContext(ctx)
-	log.Info("fetching remote document", "url", target.URL)
+	slog.InfoContext(ctx, "fetching remote document", "url", target.URL)
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.URL, nil)
 	if err != nil {

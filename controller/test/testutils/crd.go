@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"istio.io/istio/pkg/config/schema/gvr"
 	"k8s.io/apiextensions-apiserver/pkg/apis/apiextensions"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apiserverschema "k8s.io/apiextensions-apiserver/pkg/apiserver/schema"
@@ -20,6 +19,7 @@ import (
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/yaml"
 
+	"github.com/agentgateway/agentgateway/controller/pkg/config/schema/gvr"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
 
