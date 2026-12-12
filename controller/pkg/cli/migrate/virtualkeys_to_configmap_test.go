@@ -15,16 +15,16 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery"
+	fakediscovery "k8s.io/client-go/discovery/fake"
 	"k8s.io/client-go/dynamic"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
-	k8sfake "k8s.io/client-go/kubernetes/fake"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	agentgateway "github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	"github.com/agentgateway/agentgateway/controller/pkg/cli/kubeutil"
 )
 
-// fakeCLIClient is a minimal kubeutil.CLIClient backed by fake clientsets.
+// fakeCLIClient is a minimal kubeutil.CLIClient for migration tests.
 type fakeCLIClient struct {
 	kube.Client
 	disc discovery.DiscoveryInterface
@@ -46,8 +46,8 @@ var virtualkeysPolicyGVR = schema.GroupVersionResource{Group: virtualkeysAPIGrou
 func virtualkeysFakeClient(t *testing.T, secret *corev1.Secret, policyObjects ...runtime.Object) fakeCLIClient {
 	t.Helper()
 
-	cs := k8sfake.NewSimpleClientset()
-	cs.Resources = []*metav1.APIResourceList{
+	cs := kube.NewFakeClient(kubeutil.NewRegistry(), secret)
+	cs.Fake().Resources = []*metav1.APIResourceList{
 		{
 			GroupVersion: virtualkeysPolicyGVR.GroupVersion().String(),
 			APIResources: []metav1.APIResource{
@@ -68,7 +68,7 @@ func virtualkeysFakeClient(t *testing.T, secret *corev1.Secret, policyObjects ..
 		map[schema.GroupVersionResource]string{virtualkeysPolicyGVR: "AgentgatewayPolicyList"},
 		unstructuredObjs...)
 
-	return fakeCLIClient{Client: kube.NewFakeClient(kubeutil.NewRegistry(), secret), disc: cs.Discovery(), dyn: dyn}
+	return fakeCLIClient{Client: cs, disc: &fakediscovery.FakeDiscovery{Fake: cs.Fake()}, dyn: dyn}
 }
 
 func virtualkeysFixturePolicy(name, namespace string) *agentgateway.AgentgatewayPolicy {
@@ -272,10 +272,10 @@ func TestVirtualkeysMigratesNewlyAddedKind(t *testing.T) {
 		Name: "api-key", Namespace: "ns",
 		Data: map[string][]byte{"client1": []byte("k-456")},
 	}
-	cs := k8sfake.NewSimpleClientset()
+	cs := kube.NewFakeClient(kubeutil.NewRegistry(), secret)
 
 	gvr := schema.GroupVersionResource{Group: virtualkeysAPIGroup, Version: "v1alpha1", Resource: "widgets"}
-	cs.Resources = []*metav1.APIResourceList{
+	cs.Fake().Resources = []*metav1.APIResourceList{
 		{
 			GroupVersion: gvr.GroupVersion().String(),
 			APIResources: []metav1.APIResource{{Name: gvr.Resource, Namespaced: true, Kind: "Widget"}},
@@ -305,7 +305,7 @@ func TestVirtualkeysMigratesNewlyAddedKind(t *testing.T) {
 	if _, err := dyn.Resource(gvr).Namespace("ns").Create(context.Background(), obj, metav1.CreateOptions{}); err != nil {
 		t.Fatalf("seed create failed: %v", err)
 	}
-	client := fakeCLIClient{Client: kube.NewFakeClient(kubeutil.NewRegistry(), secret), disc: cs.Discovery(), dyn: dyn}
+	client := fakeCLIClient{Client: cs, disc: &fakediscovery.FakeDiscovery{Fake: cs.Fake()}, dyn: dyn}
 
 	var out, status bytes.Buffer
 	if err := runVirtualkeysToConfigMap(context.Background(), &out, &status, client, "ns", "", true); err != nil {
