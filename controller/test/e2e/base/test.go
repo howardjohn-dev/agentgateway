@@ -11,13 +11,13 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/onsi/gomega"
-	"istio.io/istio/pkg/config/crd"
-	"istio.io/istio/pkg/test"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
+	apitests "github.com/agentgateway/agentgateway/controller/api/tests"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/requestutils/curl"
+	"github.com/agentgateway/agentgateway/controller/test"
 	"github.com/agentgateway/agentgateway/controller/test/e2e"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/assertions"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/cluster"
@@ -34,7 +34,7 @@ type Test struct {
 	Ctx              context.Context
 	TestInstallation *e2e.TestInstallation
 
-	validator    *crd.Validator
+	validator    *apitests.Validator
 	gwApiVersion *semver.Version
 	gwApiChannel GwApiChannel
 

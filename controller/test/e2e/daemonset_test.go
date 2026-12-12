@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/test/util/retry"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
@@ -18,7 +16,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/requestutils/curl"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
+	"github.com/agentgateway/agentgateway/controller/test/retry"
 )
 
 const (
@@ -223,7 +223,7 @@ func assertServiceSelectsReadyPods(t base.Test) {
 		}
 
 		selector := labels.SelectorFromSet(service.Spec.Selector).String()
-		pods, err := t.TestInstallation.ClusterContext.Client.Kube().CoreV1().Pods(namespace).List(
+		pods, err := t.TestInstallation.ClusterContext.Kube.CoreV1().Pods(namespace).List(
 			t.Ctx,
 			metav1.ListOptions{LabelSelector: selector},
 		)
@@ -260,7 +260,7 @@ func assertServiceHasReadyEndpoints(t base.Test) {
 	name := daemonSetGatewayName
 	retry.UntilSuccessOrFail(t, func() error {
 		selector := labels.Set{discoveryv1.LabelServiceName: name}.String()
-		endpointSlices, err := t.TestInstallation.ClusterContext.Client.Kube().DiscoveryV1().EndpointSlices(namespace).List(
+		endpointSlices, err := t.TestInstallation.ClusterContext.Kube.DiscoveryV1().EndpointSlices(namespace).List(
 			t.Ctx,
 			metav1.ListOptions{LabelSelector: selector},
 		)
@@ -362,7 +362,7 @@ func endpointSliceHasPort(endpointSlice discoveryv1.EndpointSlice, port int32) b
 
 func applyStaticManifest(t base.Test, manifest string) {
 	t.Helper()
-	err := t.TestInstallation.ClusterContext.Client.ApplyYAMLFiles("", manifest)
+	err := t.TestInstallation.ClusterContext.ApplyYAMLFiles(t.Ctx, manifest)
 	assert.NoError(t, err)
 }
 
@@ -370,7 +370,7 @@ func deleteDaemonSet(t base.Test, namespace, name string) types.UID {
 	t.Helper()
 	daemonSet, err := getDaemonSet(t, namespace, name)
 	assert.NoError(t, err)
-	err = t.TestInstallation.ClusterContext.Client.Kube().AppsV1().DaemonSets(namespace).Delete(
+	err = t.TestInstallation.ClusterContext.Kube.AppsV1().DaemonSets(namespace).Delete(
 		t.Ctx,
 		name,
 		metav1.DeleteOptions{},
@@ -383,7 +383,7 @@ func deleteDaemonSet(t base.Test, namespace, name string) types.UID {
 func getDaemonSet(t base.Test, namespace, name string) (*appsv1.DaemonSet, error) {
 	t.Helper()
 
-	return t.TestInstallation.ClusterContext.Client.Kube().AppsV1().DaemonSets(namespace).Get(
+	return t.TestInstallation.ClusterContext.Kube.AppsV1().DaemonSets(namespace).Get(
 		t.Ctx,
 		name,
 		metav1.GetOptions{},
@@ -393,7 +393,7 @@ func getDaemonSet(t base.Test, namespace, name string) (*appsv1.DaemonSet, error
 func getDeployment(t base.Test, namespace, name string) (*appsv1.Deployment, error) {
 	t.Helper()
 
-	return t.TestInstallation.ClusterContext.Client.Kube().AppsV1().Deployments(namespace).Get(
+	return t.TestInstallation.ClusterContext.Kube.AppsV1().Deployments(namespace).Get(
 		t.Ctx,
 		name,
 		metav1.GetOptions{},
@@ -403,7 +403,7 @@ func getDeployment(t base.Test, namespace, name string) (*appsv1.Deployment, err
 func getService(t base.Test, namespace, name string) (*corev1.Service, error) {
 	t.Helper()
 
-	return t.TestInstallation.ClusterContext.Client.Kube().CoreV1().Services(namespace).Get(
+	return t.TestInstallation.ClusterContext.Kube.CoreV1().Services(namespace).Get(
 		t.Ctx,
 		name,
 		metav1.GetOptions{},
@@ -412,7 +412,7 @@ func getService(t base.Test, namespace, name string) (*corev1.Service, error) {
 
 func getPDB(t base.Test, namespace, name string) (*policyv1.PodDisruptionBudget, error) {
 	t.Helper()
-	kubeClient := t.TestInstallation.ClusterContext.Client.Kube()
+	kubeClient := t.TestInstallation.ClusterContext.Kube
 	pdbClient := kubeClient.PolicyV1().PodDisruptionBudgets(namespace)
 
 	return pdbClient.Get(

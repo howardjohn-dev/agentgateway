@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	client "github.com/agentgateway/krt/kube/object"
-	"istio.io/istio/pkg/test"
-	"istio.io/istio/pkg/test/util/assert"
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
@@ -30,6 +28,8 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/schemes"
 	"github.com/agentgateway/agentgateway/controller/pkg/util/smallset"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 var scheme = schemes.DefaultScheme()

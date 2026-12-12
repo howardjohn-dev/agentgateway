@@ -4,9 +4,10 @@ package base
 
 import (
 	"github.com/Masterminds/semver/v3"
-	istioassert "istio.io/istio/pkg/test/util/assert"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 type GwApiChannel string
@@ -80,7 +81,7 @@ func (s *Test) detectAndCacheGwApiInfo() {
 	}
 	crd := &apiextensionsv1.CustomResourceDefinition{}
 	err := s.TestInstallation.ClusterContext.ControllerClient.Get(s.Ctx, client.ObjectKey{Name: "gateways.gateway.networking.k8s.io"}, crd)
-	istioassert.NoError(s, err)
+	assert.NoError(s, err)
 
 	channel, hasChannel := crd.Annotations["gateway.networking.k8s.io/channel"]
 	if !hasChannel {

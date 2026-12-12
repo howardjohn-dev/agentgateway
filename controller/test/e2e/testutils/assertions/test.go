@@ -5,9 +5,9 @@ package assertions
 import (
 	"context"
 
-	"istio.io/istio/pkg/test"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
+	"github.com/agentgateway/agentgateway/controller/test"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/cluster"
 )
 

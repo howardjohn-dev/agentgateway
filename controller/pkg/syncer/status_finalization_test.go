@@ -9,7 +9,6 @@ import (
 
 	"github.com/agentgateway/krt"
 	"github.com/stretchr/testify/require"
-	"istio.io/istio/pkg/test"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
@@ -24,6 +23,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/status"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test"
 )
 
 type finalizationTestStatus struct {

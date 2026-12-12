@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"istio.io/istio/pkg/test/util/retry"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -18,6 +17,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/requestutils/curl"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/assertions"
+	"github.com/agentgateway/agentgateway/controller/test/retry"
 )
 
 const (
@@ -231,12 +231,11 @@ func getGatewayLogs(t base.Test) (string, error) {
 			continue
 		}
 
-		podLogs, err := t.TestInstallation.ClusterContext.Client.PodLogs(
+		podLogs, err := t.TestInstallation.ClusterContext.PodLogs(
 			t.Ctx,
 			pod.Name,
 			base.Namespace,
 			"agentgateway",
-			false,
 		)
 		if err != nil {
 			return "", err
@@ -398,7 +397,7 @@ func getCollectorLogs(t base.Test) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	stream, err := t.TestInstallation.ClusterContext.Client.Kube().CoreV1().
+	stream, err := t.TestInstallation.ClusterContext.Kube.CoreV1().
 		Pods(base.Namespace).
 		GetLogs(pod, &corev1.PodLogOptions{}).
 		Stream(t.Ctx)

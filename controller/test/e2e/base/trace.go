@@ -5,8 +5,7 @@ package base
 import (
 	"time"
 
-	"istio.io/istio/pkg/test"
-
+	"github.com/agentgateway/agentgateway/controller/test"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
 

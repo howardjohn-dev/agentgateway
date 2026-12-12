@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/avast/retry-go/v4"
-	istioassert "istio.io/istio/pkg/test/util/assert"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -25,6 +24,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/fsutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/helmutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/kubeutils/portforward"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/assertions"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/cluster"
 	testruntime "github.com/agentgateway/agentgateway/controller/test/e2e/testutils/runtime"
@@ -186,7 +186,7 @@ func (i *TestInstallation) InstallAgentgatewayCRDsFromLocalChart(ctx context.Con
 			Namespace:       i.InstallNamespace,
 			Chart:           crdChartPath,
 		})
-	istioassert.NoError(t, err)
+	assert.NoError(t, err)
 }
 
 // InstallAgentgatewayCoreFromLocalChart installs the agentgateway main chart from the local filesystem
@@ -234,7 +234,7 @@ func (i *TestInstallation) InstallAgentgatewayCoreFromLocalChart(ctx context.Con
 			Chart:       coreChartPath,
 			ExtraArgs:   extraArgs,
 		})
-	istioassert.NoError(t, err)
+	assert.NoError(t, err)
 	assertions.EventuallyGatewayInstallSucceeded(t, ctx, i.ClusterContext, i.InstallNamespace)
 }
 
@@ -277,7 +277,7 @@ func (i *TestInstallation) UninstallAgentgatewayCore(ctx context.Context, t *tes
 			ExtraArgs:   []string{"--wait"}, // Default timeout is 5m
 		},
 	)
-	istioassert.NoError(t, err)
+	assert.NoError(t, err)
 	assertions.EventuallyGatewayUninstallSucceeded(t, ctx, i.ClusterContext, i.InstallNamespace)
 }
 
@@ -302,7 +302,7 @@ func (i *TestInstallation) UninstallAgentgatewayCRDs(ctx context.Context, t *tes
 			ExtraArgs:   []string{"--wait"}, // Default timeout is 5m
 		},
 	)
-	istioassert.NoError(t, err)
+	assert.NoError(t, err)
 }
 
 // PreFailHandler is the function that is invoked if a test in the given TestInstallation fails
@@ -320,12 +320,12 @@ func (i *TestInstallation) preFailHandler(ctx context.Context, t *testing.T, dir
 	// if multiple tests running in the same cluster from the same installation namespace
 	// fail.
 	if err != nil && !errors.Is(err, fs.ErrExist) {
-		istioassert.NoError(t, err)
+		assert.NoError(t, err)
 	}
 
 	// The kubernetes/e2e tests may use multiple namespaces, so we need to dump all of them
-	namespaceList, err := i.ClusterContext.Client.Kube().CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
-	istioassert.NoError(t, err)
+	namespaceList, err := i.ClusterContext.Kube.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
+	assert.NoError(t, err)
 	namespaces := slices.Map(namespaceList.Items, func(ns corev1.Namespace) string {
 		return ns.Name
 	})
@@ -338,7 +338,7 @@ func (i *TestInstallation) preFailHandler(ctx context.Context, t *testing.T, dir
 	})
 
 	// Dump the logs and state of the cluster
-	helpers.StandardAgentgatewayDumpOnFail(os.Stdout, i.ClusterContext.ControllerClient, i.ClusterContext.Client.Kube(), dir, namespaces)
+	helpers.StandardAgentgatewayDumpOnFail(os.Stdout, i.ClusterContext.ControllerClient, i.ClusterContext.Kube, dir, namespaces)
 }
 
 func (i *TestInstallation) releaseExists(ctx context.Context, releaseName, namespace string) bool {

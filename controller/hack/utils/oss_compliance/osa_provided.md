@@ -2,6 +2,7 @@ Name|Version|License
 ---|---|---
 [semver/v3](https://github.com/Masterminds/semver)|v3.5.0|MIT License
 [sprig/v3](https://github.com/Masterminds/sprig)|v3.3.0|MIT License
+[agentgateway/krt](https://github.com/agentgateway/krt)|latest|Apache License 2.0
 [retry-go/v4](https://github.com/avast/retry-go)|v4.7.0|MIT License
 [xxhash/v2](https://github.com/cespare/xxhash)|v2.3.0|MIT License
 [xds/go](https://github.com/cncf/xds)|v0.0.0-20260202195803-dba9d589def2|Apache License 2.0
@@ -9,8 +10,8 @@ Name|Version|License
 [tcell/v2](https://github.com/gdamore/tcell)|v2.13.10|Apache License 2.0
 [ghodss/yaml](https://github.com/ghodss/yaml)|v1.0.1-0.20190212211648-25d852aebe32|MIT License
 [go-jose/v4](https://github.com/go-jose/go-jose)|v4.1.6|Apache License 2.0
-[go-logr/logr](https://github.com/go-logr/logr)|v1.4.4|Apache License 2.0
 [jwt/v5](https://github.com/golang-jwt/jwt)|v5.3.1|MIT License
+[golang/protobuf](https://github.com/golang/protobuf)|v1.5.4|BSD 3-clause "New" or "Revised" License
 [google/cel-go](https://github.com/google/cel-go)|v0.31.0|Apache License 2.0
 [google/go-cmp](https://github.com/google/go-cmp)|v0.7.0|BSD 3-clause "New" or "Revised" License
 [google/uuid](https://github.com/google/uuid)|v1.6.0|BSD 3-clause "New" or "Revised" License
@@ -42,10 +43,10 @@ Name|Version|License
 [helm/v4](https://helm.sh/helm/v4)|v4.3.1|Apache License 2.0
 [istio.io/api](https://istio.io/api)|v1.32.0-alpha.0.0.20261130232941-0b6d841b7a80|Apache License 2.0
 [istio.io/client-go](https://istio.io/client-go)|v1.32.0-alpha.0.0.20261130233341-e4c9ab5d963f|Apache License 2.0
-[istio.io/istio](https://istio.io/istio)|v0.0.0-20261203004201-f36614deb086|Apache License 2.0
 [k8s.io/api](https://k8s.io/api)|v0.37.4|Apache License 2.0
 [k8s.io/apiextensions-apiserver](https://k8s.io/apiextensions-apiserver)|v0.37.4|Apache License 2.0
 [k8s.io/apimachinery](https://k8s.io/apimachinery)|v0.37.4|Apache License 2.0
+[k8s.io/apiserver](https://k8s.io/apiserver)|v0.37.4|Apache License 2.0
 [k8s.io/client-go](https://k8s.io/client-go)|v0.37.4|Apache License 2.0
 [klog/v2](https://k8s.io/klog/v2)|v2.140.0|Apache License 2.0
 [k8s.io/streaming](https://k8s.io/streaming)|v0.37.4|Apache License 2.0

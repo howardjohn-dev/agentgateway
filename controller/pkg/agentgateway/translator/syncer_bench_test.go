@@ -20,8 +20,6 @@ import (
 	"github.com/agentgateway/krt"
 	"github.com/agentgateway/krt/controllers"
 	"github.com/agentgateway/krt/kube"
-	istiolog "istio.io/istio/pkg/log"
-	"istio.io/istio/pkg/test"
 	corev1 "k8s.io/api/core/v1"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -32,6 +30,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/logging"
 	"github.com/agentgateway/agentgateway/controller/pkg/slices"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/krtxds"
+	"github.com/agentgateway/agentgateway/controller/test"
 )
 
 // BenchmarkSyncer benchmarks the full syncer stack against scenarios built from
@@ -147,9 +146,6 @@ func runScenario(b *testing.B, configs []benchConfig) {
 
 func benchRefresh(b *testing.B, templates map[string]*template.Template, configs []benchConfig, refreshed int) {
 	logging.Reset(slog.LevelWarn)
-	for _, scope := range istiolog.Scopes() {
-		scope.SetOutputLevel(istiolog.WarnLevel)
-	}
 	stop := test.NewStop(b)
 	before := liveHeapBytes()
 

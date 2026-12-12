@@ -13,7 +13,6 @@ import (
 	client "github.com/agentgateway/krt/kube/object"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"istio.io/istio/pkg/test"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -32,6 +31,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/reports"
 	"github.com/agentgateway/agentgateway/controller/pkg/schemes"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test"
 )
 
 func TestGatewayReconciler_InvalidWorkloadOverlaySetsInvalidParameters(t *testing.T) {

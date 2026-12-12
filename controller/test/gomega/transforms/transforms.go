@@ -2,10 +2,8 @@ package transforms
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
-
-	"istio.io/istio/pkg/test/echo"
-	"istio.io/istio/pkg/test/echo/proto"
 )
 
 // WithJsonBody returns a Gomega Transform that extracts the JSON body from the
@@ -20,25 +18,20 @@ func WithJsonBody() func(b []byte) map[string]any {
 	}
 }
 
-// WithEchoBody returns a Gomega Transform that extracts the Echo server body from the
-// response and returns it as a map[string]interface{}
-func WithEchoBody() func(b []byte) echo.Response {
-	return func(b []byte) echo.Response {
-		dummyReq := &proto.ForwardEchoRequest{}
-		dummyResp := &proto.ForwardEchoResponse{Output: []string{string(b)}}
-		resp := echo.ParseResponses(dummyReq, dummyResp)
-		bb := resp[0]
-		return bb
-	}
-}
-
 func WithEchoHeaders() func(b []byte) map[string]string {
 	return func(b []byte) map[string]string {
-		bb := WithEchoBody()(b)
-		h := make(map[string]string)
-		for k, v := range bb.RequestHeaders {
-			h[k] = strings.Join(v, ",")
+		headers := http.Header{}
+		for line := range strings.Lines(string(b)) {
+			if header, ok := strings.CutPrefix(line, "RequestHeader="); ok {
+				if key, value, ok := strings.Cut(strings.TrimRight(header, "\r\n"), ":"); ok {
+					headers.Add(key, value)
+				}
+			}
 		}
-		return h
+		result := make(map[string]string, len(headers))
+		for k, v := range headers {
+			result[k] = strings.Join(v, ",")
+		}
+		return result
 	}
 }

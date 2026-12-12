@@ -3,14 +3,14 @@ package deployer
 import (
 	"github.com/agentgateway/krt/kube"
 	client "github.com/agentgateway/krt/kube/object"
-	"istio.io/istio/pkg/test"
-	"istio.io/istio/pkg/test/util/assert"
 
 	apisettings "github.com/agentgateway/agentgateway/controller/api/settings"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/plugins"
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient/fake"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 func NewAgwCols(t test.Failer, initObjs ...client.Object) *plugins.AgwCollections {

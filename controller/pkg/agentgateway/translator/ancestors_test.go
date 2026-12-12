@@ -8,12 +8,12 @@ import (
 	"text/template"
 
 	"github.com/stretchr/testify/require"
-	"istio.io/istio/pkg/test/util/assert"
 	"k8s.io/apimachinery/pkg/types"
 
 	apitests "github.com/agentgateway/agentgateway/controller/api/tests"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/testutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/utils"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 const (
@@ -448,7 +448,7 @@ func TestAncestors(t *testing.T) {
 			for _, tgt := range targets {
 				t.Run(fmt.Sprintf("%v-%v-%v", p.Kind, r, tgt.Kind), func(t *testing.T) {
 					yml := renderAncestorYAML(t, &p, &tgt, r)
-					assert.NoError(t, validator.ValidateCustomResourceYAML(yml, nil))
+					assert.NoError(t, validator.ValidateCustomResourceYAML(yml))
 
 					ctx := testutils.BuildMockPolicyContext(t, []any{yml})
 					_, ri := testutils.Syncer(t, ctx)

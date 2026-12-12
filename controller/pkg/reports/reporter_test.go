@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	client "github.com/agentgateway/krt/kube/object"
-	"istio.io/istio/pkg/test/util/assert"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
@@ -14,6 +13,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/reporter"
 	"github.com/agentgateway/agentgateway/controller/pkg/reports"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 const fakeCondition = "agentgateway.dev/SomeCondition"

@@ -5,34 +5,16 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/fsutils"
+	"github.com/agentgateway/agentgateway/controller/test"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
-
-// Split where the '---' appears at the very beginning of a line. This will avoid
-// accidentally splitting in cases where yaml resources contain nested yaml (which
-// is indented).
-var splitRegex = regexp.MustCompile(`(^|\n)---`)
-
-// SplitString splits the given yaml doc if it's multipart document.
-func splitString(yamlText string) []string {
-	out := make([]string, 0)
-	parts := splitRegex.Split(yamlText, -1)
-	for _, part := range parts {
-		part := strings.TrimSpace(part)
-		if len(part) > 0 {
-			out = append(out, part)
-		}
-	}
-	return out
-}
 
 type TestExpectation struct {
 	WantErr string `json:"_err,omitempty"`
@@ -53,7 +35,7 @@ func TestExamples(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, item := range splitString(string(content)) {
+		for _, item := range test.SplitYAML(string(content)) {
 			obj := &unstructured.Unstructured{}
 			if err := yaml.Unmarshal([]byte(item), obj); err != nil || obj.GetKind() == "" {
 				continue
@@ -80,7 +62,7 @@ func TestCRDs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, item := range splitString(string(f)) {
+			for _, item := range test.SplitYAML(string(f)) {
 				obj := &unstructured.Unstructured{}
 				if err := yaml.Unmarshal([]byte(item), obj); err != nil {
 					t.Fatal(err)

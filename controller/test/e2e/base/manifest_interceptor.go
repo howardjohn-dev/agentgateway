@@ -5,11 +5,11 @@ package base
 import (
 	"testing"
 
-	"istio.io/istio/pkg/test"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/helmutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test"
 )
 
 var (

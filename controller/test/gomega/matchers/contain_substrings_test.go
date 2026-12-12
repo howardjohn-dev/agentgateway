@@ -3,8 +3,7 @@ package matchers_test
 import (
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
-
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/gomega/matchers"
 )
 

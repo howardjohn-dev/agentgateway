@@ -5,9 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
-
 	. "github.com/agentgateway/agentgateway/controller/pkg/utils/fsutils"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 func TestIsDirectory(t *testing.T) {

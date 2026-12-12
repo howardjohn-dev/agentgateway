@@ -8,11 +8,11 @@ import (
 	"sync"
 	"testing"
 
-	istiolog "istio.io/istio/pkg/log"
 	"k8s.io/apimachinery/pkg/types"
 
 	e2e "github.com/agentgateway/agentgateway/controller/test/e2e"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
+	"github.com/agentgateway/agentgateway/controller/test/retry"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
 
@@ -26,12 +26,7 @@ var (
 )
 
 func TestMain(m *testing.M) {
-	if testutils.ShouldVerboseE2E() {
-		if retryScope := istiolog.FindScope("retry"); retryScope != nil {
-			retryScope.SetOutputLevel(istiolog.DebugLevel)
-		}
-	}
-
+	retry.Debug = testutils.ShouldVerboseE2E()
 	code := m.Run()
 
 	if agwInstallation != nil {

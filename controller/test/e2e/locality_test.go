@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/test/util/retry"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -22,8 +20,10 @@ import (
 
 	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/requestutils/curl"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/assertions"
+	"github.com/agentgateway/agentgateway/controller/test/retry"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
 
@@ -114,7 +114,7 @@ func setInternalTrafficPolicy(t base.Test, policy corev1.ServiceInternalTrafficP
 }
 
 func updateService(t base.Test, mutate func(*corev1.Service)) {
-	svcs := t.TestInstallation.ClusterContext.Client.Kube().CoreV1().Services(localityNamespace)
+	svcs := t.TestInstallation.ClusterContext.Kube.CoreV1().Services(localityNamespace)
 	svc, err := svcs.Get(t.Ctx, localityServiceName, metav1.GetOptions{})
 	assert.NoError(t, err)
 	mutate(svc)
@@ -123,7 +123,7 @@ func updateService(t base.Test, mutate func(*corev1.Service)) {
 }
 
 func applyWorkloadEntries(t base.Test, entries []weSpec) {
-	err := t.TestInstallation.ClusterContext.Client.ApplyYAMLContents("", workloadEntriesYAML(entries))
+	err := t.TestInstallation.ClusterContext.ApplyYAML(t.Ctx, workloadEntriesYAML(entries))
 	assert.NoError(t, err)
 }
 
@@ -172,7 +172,7 @@ spec:
 func waitPodIP(t base.Test, labelSelector string) string {
 	var ip string
 	retry.UntilSuccessOrFail(t, func() error {
-		pods, err := t.TestInstallation.ClusterContext.Client.Kube().
+		pods, err := t.TestInstallation.ClusterContext.Kube.
 			CoreV1().Pods(localityNamespace).
 			List(t.Ctx, metav1.ListOptions{LabelSelector: labelSelector})
 		if err != nil {

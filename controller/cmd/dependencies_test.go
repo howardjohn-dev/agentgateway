@@ -10,10 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
-
 	"github.com/agentgateway/agentgateway/controller/pkg/slices"
 	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
 
@@ -37,7 +36,6 @@ func TestDependencies(t *testing.T) {
 				`^helm\.sh/helm/v4`,
 				`^sigs\.k8s\.io/controller-runtime`,
 				`^testing$`,
-				`^istio\.io/istio/`,
 				`^k8s\.io/client-go/(kubernetes|discovery)(/|$)`,
 			},
 			wantToDeny: []string{
@@ -97,6 +95,11 @@ func TestDependencies(t *testing.T) {
 	t.Run("exhaustive", func(t *testing.T) {
 		all, err := getDependencies(testutils.ControllerRootDirectory()+"/...", "integ,e2e,conformance", true)
 		assert.NoError(t, err)
+		for _, dep := range all {
+			if strings.HasPrefix(dep, "istio.io/istio/") {
+				t.Fatalf("illegal dependency: %v", dep)
+			}
+		}
 		for _, d := range allDenials {
 			found := slices0.ContainsFunc(all, d.MatchString)
 			if !found {

@@ -12,10 +12,6 @@ import (
 	"github.com/agentgateway/krt/krttest"
 	"github.com/agentgateway/krt/kube"
 	networkingclient "istio.io/client-go/pkg/apis/networking/v1"
-	"istio.io/istio/pilot/test/util"
-	"istio.io/istio/pkg/test"
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/test/util/file"
 	certificatesv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
 	discovery "k8s.io/api/discovery/v1"
@@ -40,10 +36,13 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/status"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
+	"github.com/agentgateway/agentgateway/controller/test/golden"
 )
 
 func CompareGolden(t test.Failer, content []byte, goldenFile string) {
-	util.CompareContent(t, content, rewrite(goldenFile))
+	golden.CompareContent(t, content, rewrite(goldenFile))
 }
 
 // rewrite rewrites a subname to having only printable characters and no white
@@ -104,9 +103,12 @@ var timestampRegex = regexp.MustCompile(`lastTransitionTime:.*`)
 // The output is generally created by running the test with `REFRESH_GOLDEN=true`.
 func RunForDirectory[Status any, Output any](t *testing.T, base string, run func(t *testing.T, ctx plugins.PolicyCtx) (Status, []Output)) {
 	val := apitests.NewAgentgatewayValidatorSkipMissing(t)
-	defaults, defaultsErr := file.AsString(filepath.Join(base, "_defaults.yaml"))
-	for _, f := range file.ReadDirOrFail(t, base) {
-		name := filepath.Base(f)
+	defaults, defaultsErr := os.ReadFile(filepath.Join(base, "_defaults.yaml"))
+	entries, err := os.ReadDir(base)
+	assert.NoError(t, err)
+	for _, entry := range entries {
+		name := entry.Name()
+		f := filepath.Join(base, name)
 		if name == "_defaults.yaml" {
 			continue
 		}
@@ -116,16 +118,18 @@ func RunForDirectory[Status any, Output any](t *testing.T, base string, run func
 				t.Skipf("only running %v, skipped", runOnly)
 				return
 			}
-			data := file.AsStringOrFail(t, f)
+			raw, err := os.ReadFile(f)
+			assert.NoError(t, err)
+			data := string(raw)
 			inputData := data
 			idx := strings.Index(data, "---\n# Output")
 			if idx != -1 {
 				inputData = data[:idx-1]
 			}
-			assert.NoError(t, val.ValidateCustomResourceYAML(inputData, nil))
+			assert.NoError(t, val.ValidateCustomResourceYAML(inputData))
 			mockObjs := []any{}
 			if defaultsErr == nil {
-				mockObjs = append(mockObjs, defaults)
+				mockObjs = append(mockObjs, string(defaults))
 			}
 			mockObjs = append(mockObjs, inputData)
 			ctx := BuildMockPolicyContext(t, mockObjs)
@@ -136,10 +140,10 @@ func RunForDirectory[Status any, Output any](t *testing.T, base string, run func
 			}
 			o = timestampRegex.ReplaceAll(o, []byte("lastTransitionTime: fake"))
 			output := inputData + "\n---\n# Output\n" + string(o)
-			if util.Refresh() {
-				util.RefreshGoldenFile(t, []byte(output), f)
+			if golden.Refresh() {
+				golden.RefreshGoldenFile(t, []byte(output), f)
 			} else {
-				util.CompareBytes(t, []byte(output), []byte(data), name)
+				golden.CompareBytes(t, []byte(output), raw, name)
 			}
 		})
 	}
