@@ -13,13 +13,20 @@ use aws_sigv4::sign::v4::SigningParams;
 use aws_types::region::Region;
 use regex::Regex;
 use secrecy::{ExposeSecret, SecretString};
+use serde::Deserialize;
 use tokio::sync::{Mutex, OnceCell};
+use tracing::trace;
 
-use super::BackendAuthError;
-use crate::http::expiring_cache::ExpiringCache;
-use crate::llm::bedrock::AwsRegion;
-use crate::util::ErrorContext;
-use crate::*;
+use agent_cache::ExpiringCache;
+use agent_cel_runtime as cel;
+use agent_core::ErrorContext;
+use agent_core::serdes::*;
+use agent_credentials::{BackendAuthError, CLOUD_AUTH_TIMEOUT};
+use agent_http as http;
+use agent_llm::bedrock::AwsRegion;
+use aws_smithy_runtime_api::client::http::{HttpClient, SharedHttpClient};
+
+define_schema_aliases!();
 
 #[derive(Clone, Debug)]
 pub struct DefaultAwsServiceName(pub String);
@@ -588,8 +595,18 @@ fn signing_service_name<'a>(req: &'a http::Request, aws_auth: &'a AwsAuth) -> &'
 		.unwrap_or("bedrock")
 }
 
-pub(super) async fn sign_request(
-	client: &client::Client,
+type ClientFactory<'a> = dyn Fn() -> SharedHttpClient + Send + Sync + 'a;
+
+pub async fn sign_request(
+	client: &(impl HttpClient + Clone + 'static),
+	req: &mut http::Request,
+	aws_auth: &AwsAuth,
+) -> Result<(), BackendAuthError> {
+	sign_with_client(&|| SharedHttpClient::new(client.clone()), req, aws_auth).await
+}
+
+async fn sign_with_client(
+	client: &ClientFactory<'_>,
 	req: &mut http::Request,
 	aws_auth: &AwsAuth,
 ) -> Result<(), BackendAuthError> {
@@ -613,7 +630,7 @@ pub(super) async fn sign_request(
 		},
 		_ => None,
 	};
-	let lim = crate::http::buffer_limit(req);
+	let lim = http::buffer_limit(req);
 	let body = match req
 		.body_mut()
 		.inspect(lim)
@@ -655,7 +672,7 @@ pub(super) async fn sign_request(
 		},
 	};
 	let creds = tokio::time::timeout(
-		super::CLOUD_AUTH_TIMEOUT,
+		CLOUD_AUTH_TIMEOUT,
 		Box::pin(load_credentials(
 			client,
 			aws_auth,
@@ -671,7 +688,7 @@ pub(super) async fn sign_request(
 	.into();
 
 	let service = signing_service_name(req, aws_auth);
-	trace!("AWS signing with region: {}, service: {}", region, service);
+	trace!(target: "agentgateway::http::auth::aws", "AWS signing with region: {}, service: {}", region, service);
 
 	// Sign the request
 	let signing_params = SigningParams::builder()
@@ -706,7 +723,7 @@ pub(super) async fn sign_request(
 		.into_parts();
 	signature.apply_to_request_http1x(req);
 
-	trace!("signed AWS request");
+	trace!(target: "agentgateway::http::auth::aws", "signed AWS request");
 	Ok(())
 }
 
@@ -737,11 +754,11 @@ fn should_sign_header(name: &str) -> bool {
 }
 
 static SDK_CONFIG: OnceCell<SdkConfig> = OnceCell::const_new();
-async fn sdk_config<'a>(client: &client::Client) -> &'a SdkConfig {
+async fn sdk_config(client: &ClientFactory<'_>) -> &'static SdkConfig {
 	SDK_CONFIG
 		.get_or_init(|| async {
 			aws_config::defaults(BehaviorVersion::v2026_11_17())
-				.http_client(client.clone())
+				.http_client(client())
 				.load()
 				.await
 		})
@@ -749,7 +766,7 @@ async fn sdk_config<'a>(client: &client::Client) -> &'a SdkConfig {
 }
 
 async fn load_credentials(
-	client: &client::Client,
+	client: &ClientFactory<'_>,
 	aws_auth: &AwsAuth,
 	signing_region: &str,
 	resolved_tags: Option<Arc<[(String, String)]>>,
@@ -771,7 +788,7 @@ async fn load_credentials(
 }
 
 async fn load_source_credentials(
-	client: &client::Client,
+	client: &ClientFactory<'_>,
 	aws_auth: &AwsAuth,
 ) -> anyhow::Result<Credentials> {
 	match aws_auth {
@@ -852,7 +869,7 @@ fn effective_session_name(
 const ASSUMED_CREDENTIAL_REFRESH_BUFFER: Duration = Duration::from_secs(60);
 
 async fn load_assumed_credentials(
-	client: &client::Client,
+	client: &ClientFactory<'_>,
 	assume_role: &AwsAssumeRole,
 	cache: &AwsAssumeRoleCache,
 	signing_region: &str,
@@ -904,7 +921,7 @@ async fn load_assumed_credentials(
 }
 
 async fn resolve_sts_region(
-	client: &client::Client,
+	client: &ClientFactory<'_>,
 	_assume_role: &AwsAssumeRole,
 	signing_region: &str,
 ) -> anyhow::Result<String> {
@@ -1123,7 +1140,7 @@ mod resolve_tags_tests {
 	use secrecy::SecretString;
 
 	use super::*;
-	use crate::http::jwt::Claims;
+	use agent_credentials::jwt::Claims;
 
 	fn tag(key: &str, value: Option<&str>, expression: Option<&str>) -> AwsSessionTag {
 		AwsSessionTag {
@@ -1139,7 +1156,7 @@ mod resolve_tags_tests {
 		for (k, v) in headers {
 			builder = builder.header(*k, *v);
 		}
-		let mut req = builder.body(crate::http::Body::empty()).expect("request");
+		let mut req = builder.body(http::Body::empty()).expect("request");
 		if let Some(serde_json::Value::Object(claims)) = claims {
 			req.extensions_mut().insert(Claims {
 				inner: claims,
@@ -1243,9 +1260,15 @@ mod resolve_tags_tests {
 		};
 		// No x-app header: resolution fails before any credential loading or STS call.
 		let mut req = request(&[], None);
-		let err = sign_request(&crate::test_helpers::test_client(), &mut req, &auth)
-			.await
-			.expect_err("must reject the request rather than sign it unattributed");
+		let err = sign_request(
+			&aws_smithy_runtime_api::client::http::http_client_fn(|_, _| {
+				panic!("invalid input should be rejected before fetching credentials")
+			}),
+			&mut req,
+			&auth,
+		)
+		.await
+		.expect_err("must reject the request rather than sign it unattributed");
 		assert!(
 			err.to_string().contains("App"),
 			"error names the tag: {err}"
@@ -1276,9 +1299,15 @@ mod resolve_tags_tests {
 			assume_role_cache: Default::default(),
 		};
 		let mut req = request(&[("x-app", "invoicer")], None);
-		let err = sign_request(&crate::test_helpers::test_client(), &mut req, &auth)
-			.await
-			.expect_err("uncompilable expression must fail the request");
+		let err = sign_request(
+			&aws_smithy_runtime_api::client::http::http_client_fn(|_, _| {
+				panic!("invalid input should be rejected before fetching credentials")
+			}),
+			&mut req,
+			&auth,
+		)
+		.await
+		.expect_err("uncompilable expression must fail the request");
 		assert!(
 			err.to_string().contains("App"),
 			"error names the tag: {err}"
@@ -1291,7 +1320,7 @@ mod resolve_session_name_tests {
 	use secrecy::SecretString;
 
 	use super::*;
-	use crate::http::jwt::Claims;
+	use agent_credentials::jwt::Claims;
 
 	fn dynamic(expression: &str) -> AwsSessionName {
 		AwsSessionName::Dynamic {
@@ -1306,7 +1335,7 @@ mod resolve_session_name_tests {
 		for (k, v) in headers {
 			builder = builder.header(*k, *v);
 		}
-		let mut req = builder.body(crate::http::Body::empty()).expect("request");
+		let mut req = builder.body(http::Body::empty()).expect("request");
 		if let Some(serde_json::Value::Object(claims)) = claims {
 			req.extensions_mut().insert(Claims {
 				inner: claims,
@@ -1404,9 +1433,15 @@ mod resolve_session_name_tests {
 		};
 		// No x-team header: resolution fails before any credential loading or STS call.
 		let mut req = request(&[], None);
-		let err = sign_request(&crate::test_helpers::test_client(), &mut req, &auth)
-			.await
-			.expect_err("must reject the request rather than sign it misattributed");
+		let err = sign_request(
+			&aws_smithy_runtime_api::client::http::http_client_fn(|_, _| {
+				panic!("invalid input should be rejected before fetching credentials")
+			}),
+			&mut req,
+			&auth,
+		)
+		.await
+		.expect_err("must reject the request rather than sign it misattributed");
 		assert!(
 			err.to_string().contains("session name"),
 			"error names the session name: {err}"

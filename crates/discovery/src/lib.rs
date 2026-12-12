@@ -2,4 +2,7 @@
 
 pub mod loadbalancer;
 pub mod store;
+mod target;
 pub mod types;
+
+pub use target::Target;

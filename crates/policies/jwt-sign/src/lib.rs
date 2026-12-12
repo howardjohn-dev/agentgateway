@@ -1,14 +1,51 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 
-use super::jws::{JwtSigningAlg, SigningKey};
-use super::{AuthorizationLocation, jwt_claim_times, unix_timestamp_now};
-use crate::resource_manager::ResourceFetcher;
-use crate::serdes::{FileOrInline, load_file_or_inline};
-use crate::*;
+use agent_cel_runtime as cel;
+use agent_core::serdes::*;
+use agent_credentials::AuthorizationLocation;
+use agent_resources::ResourceFetcher;
+use agent_resources::serdes::load_file_or_inline;
+use jws::{JwtSigningAlg, SigningKey};
+define_schema_aliases!();
+pub mod jws;
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct JwtClaimTimes {
+	pub issued_at: u64,
+	pub expires_at: u64,
+}
+
+pub fn unix_timestamp_now() -> anyhow::Result<u64> {
+	SystemTime::now()
+		.duration_since(UNIX_EPOCH)
+		.context("system clock is before the unix epoch")
+		.map(|duration| duration.as_secs())
+}
+
+pub fn jwt_claim_times(
+	now: u64,
+	lifetime: Duration,
+	issued_at_backdate: Duration,
+) -> anyhow::Result<JwtClaimTimes> {
+	let issued_at = now.saturating_sub(issued_at_backdate.as_secs());
+	let expires_at = now
+		.checked_add(numeric_date_seconds(lifetime))
+		.context("JWT lifetime overflows the exp timestamp")?;
+
+	Ok(JwtClaimTimes {
+		issued_at,
+		expires_at,
+	})
+}
+
+fn numeric_date_seconds(duration: Duration) -> u64 {
+	duration
+		.as_secs()
+		.saturating_add(u64::from(duration.subsec_nanos() > 0))
+}
 
 /// Default token lifetime. Keep signed tokens short-lived to limit replay
 /// exposure; upstreams like Snowflake cap `exp` at one hour anyway.
@@ -52,14 +89,14 @@ struct JwtSignConfig {
 	kid: Option<String>,
 	claims: BTreeMap<String, serde_json::Value>,
 	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-	claim_expressions: BTreeMap<String, Arc<crate::cel::Expression>>,
+	claim_expressions: BTreeMap<String, Arc<cel::Expression>>,
 	#[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
 	required_claims: BTreeSet<String>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
-	#[serde(with = "crate::serdes::serde_dur_option")]
+	#[serde(with = "agent_core::serdes::serde_dur_option")]
 	ttl: Option<Duration>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub(super) location: Option<AuthorizationLocation>,
+	location: Option<AuthorizationLocation>,
 }
 
 /// Signs a short-lived JWT with a private key on each request and sends it to
@@ -69,7 +106,7 @@ struct JwtSignConfig {
 #[cfg_attr(feature = "schema", schemars(rename = "JwtSignAuth"))]
 pub struct LocalJwtSignAuth {
 	/// PEM-encoded private signing key (RSA or EC, matching `alg`).
-	#[cfg_attr(feature = "schema", schemars(with = "crate::serdes::FileOrInline"))]
+	#[cfg_attr(feature = "schema", schemars(with = "FileOrInline"))]
 	signing_key: FileOrInline,
 	/// JWS signing algorithm. Defaults to RS256.
 	#[serde(default)]
@@ -86,7 +123,7 @@ pub struct LocalJwtSignAuth {
 	/// (e.g. `jwt.sub` from frontend JWT validation). Results may be any JSON
 	/// value; names must not appear in `claims`, and `iat`/`exp`/`nbf` are reserved.
 	#[serde(default)]
-	claim_expressions: BTreeMap<String, Arc<crate::cel::Expression>>,
+	claim_expressions: BTreeMap<String, Arc<cel::Expression>>,
 	/// Claims that must be present; a required expression claim that fails or
 	/// yields null rejects the request. Static claims are always present, even if null.
 	#[serde(default)]
@@ -94,7 +131,7 @@ pub struct LocalJwtSignAuth {
 	/// Token lifetime used for `exp`. Defaults to 300s.
 	#[serde(
 		default,
-		with = "crate::serdes::serde_dur_option",
+		with = "agent_core::serdes::serde_dur_option",
 		skip_serializing_if = "Option::is_none"
 	)]
 	#[cfg_attr(feature = "schema", schemars(with = "Option<String>"))]
@@ -106,7 +143,7 @@ pub struct LocalJwtSignAuth {
 }
 
 impl LocalJwtSignAuth {
-	pub(crate) async fn try_into(self, resources: &ResourceFetcher) -> anyhow::Result<JwtSignAuth> {
+	pub async fn try_into(self, resources: &ResourceFetcher) -> anyhow::Result<JwtSignAuth> {
 		let pem = load_file_or_inline(&self.signing_key, resources)
 			.await
 			.context("failed to load jwtSign signingKey")?;
@@ -126,7 +163,7 @@ impl LocalJwtSignAuth {
 
 fn validate_config(
 	claims: &BTreeMap<String, serde_json::Value>,
-	claim_expressions: &BTreeMap<String, Arc<crate::cel::Expression>>,
+	claim_expressions: &BTreeMap<String, Arc<cel::Expression>>,
 	required_claims: &BTreeSet<String>,
 	ttl: Option<Duration>,
 ) -> Result<(), String> {
@@ -174,7 +211,7 @@ fn parse_signing_key(alg: JwtSigningAlg, pem: &str) -> Result<SigningKey, String
 
 impl JwtSignAuth {
 	/// Returns a jwtSign configuration that always rejects requests
-	pub(crate) fn new_invalid(error: String) -> Self {
+	pub fn new_invalid(error: String) -> Self {
 		Self(JwtSignState::Invalid { reason: error })
 	}
 
@@ -184,7 +221,7 @@ impl JwtSignAuth {
 		alg: JwtSigningAlg,
 		kid: Option<String>,
 		claims: BTreeMap<String, serde_json::Value>,
-		claim_expressions: BTreeMap<String, Arc<crate::cel::Expression>>,
+		claim_expressions: BTreeMap<String, Arc<cel::Expression>>,
 		required_claims: BTreeSet<String>,
 		ttl: Option<Duration>,
 		location: Option<AuthorizationLocation>,
@@ -203,11 +240,11 @@ impl JwtSignAuth {
 		})))
 	}
 
-	pub(super) fn sign(&self, req: &crate::http::Request) -> anyhow::Result<String> {
+	pub fn sign(&self, req: &agent_http::Request) -> anyhow::Result<String> {
 		let config = match &self.0 {
 			JwtSignState::Valid(config) => config,
 			JwtSignState::Invalid { reason } => {
-				tracing::debug!(
+				tracing::debug!(target: "agentgateway::http::auth::jwt_sign",
 						error = %reason,
 						"rejecting request: jwtSign configuration is invalid"
 				);
@@ -225,7 +262,7 @@ impl JwtSignAuth {
 			claims.insert(key.clone(), value.clone());
 		}
 		if !config.claim_expressions.is_empty() {
-			let exec = crate::cel::Executor::new_request(req);
+			let exec = cel::Executor::new_request(req);
 			for (name, expression) in &config.claim_expressions {
 				let value = exec.eval(expression).ok().and_then(|v| v.json().ok());
 				match value {
@@ -236,7 +273,7 @@ impl JwtSignAuth {
 						if config.required_claims.contains(name) {
 							anyhow::bail!("jwtSign required claim {:?} could not be evaluated", name);
 						}
-						tracing::debug!(
+						tracing::debug!(target: "agentgateway::http::auth::jwt_sign",
 							claim = name,
 							expression = expression.original_expression,
 							"jwtSign claim expression produced no value; skipping claim"
@@ -255,7 +292,7 @@ impl JwtSignAuth {
 			.context("failed to sign backend JWT")
 	}
 
-	pub(crate) fn cel_expressions(&self) -> impl Iterator<Item = &crate::cel::Expression> {
+	pub fn cel_expressions(&self) -> impl Iterator<Item = &cel::Expression> {
 		let exprs = match &self.0 {
 			JwtSignState::Valid(config) => Some(config.claim_expressions.values()),
 			JwtSignState::Invalid { .. } => None,
@@ -263,10 +300,44 @@ impl JwtSignAuth {
 		exprs.into_iter().flatten().map(|e| e.as_ref())
 	}
 
-	pub(super) fn location(&self) -> Option<&AuthorizationLocation> {
+	pub fn location(&self) -> Option<&AuthorizationLocation> {
 		match &self.0 {
 			JwtSignState::Valid(config) => config.location.as_ref(),
 			JwtSignState::Invalid { .. } => None,
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	#[rstest::rstest]
+	#[case::normal(100, Duration::from_secs(300), Duration::from_secs(10), 90, 400)]
+	#[case::fractional_lifetime(100, Duration::from_millis(1500), Duration::from_secs(10), 90, 102)]
+	#[case::issued_at_underflow(5, Duration::from_secs(30), Duration::from_secs(10), 0, 35)]
+	fn test_jwt_claim_times(
+		#[case] now: u64,
+		#[case] lifetime: Duration,
+		#[case] issued_at_backdate: Duration,
+		#[case] expected_issued_at: u64,
+		#[case] expected_expires_at: u64,
+	) {
+		assert_eq!(
+			jwt_claim_times(now, lifetime, issued_at_backdate).unwrap(),
+			JwtClaimTimes {
+				issued_at: expected_issued_at,
+				expires_at: expected_expires_at,
+			}
+		);
+	}
+
+	#[rstest::rstest]
+	#[case::timestamp(u64::MAX, Duration::from_secs(1))]
+	#[case::rounded_lifetime(1, Duration::new(u64::MAX, 1))]
+	fn test_jwt_claim_times_rejects_expiration_overflow(
+		#[case] now: u64,
+		#[case] lifetime: Duration,
+	) {
+		assert!(jwt_claim_times(now, lifetime, Duration::from_secs(10)).is_err());
 	}
 }

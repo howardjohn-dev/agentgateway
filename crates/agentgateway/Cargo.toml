@@ -18,7 +18,11 @@ crypto-aws-lc = [
     "agent-crypto/crypto-aws-lc",
     "agent-policy-api-key/crypto-aws-lc",
     "agent-policy-authorization/crypto-aws-lc",
+    "agent-policy-aws/crypto-aws-lc",
+    "agent-policy-azure/crypto-aws-lc",
     "agent-policy-basic-auth/crypto-aws-lc",
+    "agent-policy-gcp/crypto-aws-lc",
+    "agent-policy-jwt-sign/crypto-aws-lc",
     "agent-policy-jwt/crypto-aws-lc",
     "agent-policy-retry/crypto-aws-lc",
     "agent-policy-session/crypto-aws-lc",
@@ -36,7 +40,11 @@ crypto-symcrypt = [
     "agent-crypto/crypto-symcrypt",
     "agent-policy-api-key/crypto-symcrypt",
     "agent-policy-authorization/crypto-symcrypt",
+    "agent-policy-aws/crypto-symcrypt",
+    "agent-policy-azure/crypto-symcrypt",
     "agent-policy-basic-auth/crypto-symcrypt",
+    "agent-policy-gcp/crypto-symcrypt",
+    "agent-policy-jwt-sign/crypto-symcrypt",
     "agent-policy-jwt/crypto-symcrypt",
     "agent-policy-retry/crypto-symcrypt",
     "agent-policy-session/crypto-symcrypt",
@@ -52,7 +60,11 @@ fips = [
     "agent-crypto/fips",
     "agent-policy-api-key/fips",
     "agent-policy-authorization/fips",
+    "agent-policy-aws/fips",
+    "agent-policy-azure/fips",
     "agent-policy-basic-auth/fips",
+    "agent-policy-gcp/fips",
+    "agent-policy-jwt-sign/fips",
     "agent-policy-jwt/fips",
     "agent-policy-retry/fips",
     "agent-policy-session/fips",
@@ -74,6 +86,8 @@ schema = [
     "agent-model-catalog/schema",
     "agent-policy-api-key/schema",
     "agent-policy-authorization/schema",
+    "agent-policy-aws/schema",
+    "agent-policy-azure/schema",
     "agent-policy-basic-auth/schema",
     "agent-policy-buffer/schema",
     "agent-policy-compression/schema",
@@ -82,7 +96,9 @@ schema = [
     "agent-policy-csrf/schema",
     "agent-policy-delay/schema",
     "agent-policy-filters/schema",
+    "agent-policy-gcp/schema",
     "agent-policy-health/schema",
+    "agent-policy-jwt-sign/schema",
     "agent-policy-jwt/schema",
     "agent-policy-local-rate-limit/schema",
     "agent-policy-retry/schema",
@@ -105,6 +121,10 @@ internal_benches = [
 assert_size_runtime = ["agent-core/assert_size_runtime"]
 
 [dependencies]
+agent-policy-jwt-sign.workspace = true
+agent-policy-gcp.workspace = true
+agent-policy-azure.workspace = true
+agent-policy-aws.workspace = true
 agent-backend-tls.workspace = true
 agent-spiffe.workspace = true
 agent-policy-session.workspace = true
@@ -148,18 +168,13 @@ anyhow.workspace = true
 arc-swap.workspace = true
 async-openai.workspace = true
 async-trait.workspace = true
-aws-config.workspace = true
-aws-credential-types.workspace = true
-aws-sigv4.workspace = true
 aws-smithy-runtime-api.workspace = true
 aws-smithy-types = { workspace = true, features = ["http-body-1-x"] }
-aws-types.workspace = true
 aws-lc-rs = { workspace = true, optional = true }
 axum-core.workspace = true
 axum-extra.workspace = true
 axum.workspace = true
 azure_core.workspace = true
-azure_identity.workspace = true
 base64.workspace = true
 bytes.workspace = true
 cookie.workspace = true
@@ -173,7 +188,6 @@ fs-err = { workspace = true }
 futures-core.workspace = true
 futures-util.workspace = true
 futures.workspace = true
-google-cloud-auth.workspace = true
 hashbrown.workspace = true
 headers.workspace = true
 heck.workspace = true

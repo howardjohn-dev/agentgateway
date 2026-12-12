@@ -31,16 +31,16 @@ schema = ["agentgateway-server/schema"]
 ui = []
 
 [dependencies]
-agentgateway-proxy.workspace = true
-pprof-alloc.workspace = true
 agent-core.workspace = true
 agentgateway = { path = "../agentgateway", default-features = false }
+agentgateway-proxy.workspace = true
 agentgateway-server = { path = "../agentgateway-server", default-features = false }
 anyhow.workspace = true
 clap.workspace = true
 fs-err = { workspace = true, features = ["tokio"] }
-libc.workspace = true
 include_dir.workspace = true
+libc.workspace = true
+pprof-alloc.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 

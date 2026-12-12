@@ -4,8 +4,8 @@ use anyhow::Context;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use serde::Serialize;
 
-use crate::types::proto::agent as proto;
-use crate::{apply, schema_enum};
+use agent_core::serdes::apply;
+use agent_xds::proto::agent as proto;
 
 #[apply(schema_enum!)]
 #[derive(Default)]
@@ -48,14 +48,14 @@ impl JwtSigningAlg {
 		}
 	}
 
-	pub(crate) fn header(self, kid: Option<String>) -> Header {
+	pub fn header(self, kid: Option<String>) -> Header {
 		let mut header = Header::new(self.algorithm());
 		header.kid = kid;
 		header
 	}
 }
 
-pub(crate) fn signing_alg_from_proto(alg: i32) -> Option<JwtSigningAlg> {
+pub fn signing_alg_from_proto(alg: i32) -> Option<JwtSigningAlg> {
 	use proto::JwtSigningAlg as ProtoSigningAlg;
 
 	match ProtoSigningAlg::try_from(alg) {
@@ -70,14 +70,14 @@ pub(crate) fn signing_alg_from_proto(alg: i32) -> Option<JwtSigningAlg> {
 }
 
 #[derive(Clone)]
-pub(crate) struct SigningKey(EncodingKey);
+pub struct SigningKey(EncodingKey);
 
 impl SigningKey {
-	pub(crate) fn from_pem(alg: JwtSigningAlg, pem: &[u8]) -> anyhow::Result<Self> {
+	pub fn from_pem(alg: JwtSigningAlg, pem: &[u8]) -> anyhow::Result<Self> {
 		alg.encoding_key(pem).map(Self)
 	}
 
-	pub(crate) fn encode<T: Serialize>(
+	pub fn encode<T: Serialize>(
 		&self,
 		header: &Header,
 		claims: &T,

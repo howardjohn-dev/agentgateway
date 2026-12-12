@@ -10,7 +10,7 @@ use secrecy::{ExposeSecret, SecretString};
 use tracing::warn;
 
 use super::super::jws::{JwtSigningAlg, SigningKey, signing_alg_from_proto};
-use super::super::{jwt_claim_times, unix_timestamp_now};
+use super::super::jwt_sign::{jwt_claim_times, unix_timestamp_now};
 use crate::http::oauth::{CLIENT_ASSERTION_TYPE_JWT_BEARER, encode_client_secret_basic};
 use crate::serdes::FileOrInline;
 use crate::types::proto::{ProtoError, agent as proto};

@@ -33,6 +33,8 @@ members = [
     "crates/model-catalog",
     "crates/policies/api-key",
     "crates/policies/authorization",
+    "crates/policies/aws",
+    "crates/policies/azure",
     "crates/policies/basic-auth",
     "crates/policies/buffer",
     "crates/policies/compression",
@@ -41,8 +43,10 @@ members = [
     "crates/policies/csrf",
     "crates/policies/delay",
     "crates/policies/filters",
+    "crates/policies/gcp",
     "crates/policies/health",
     "crates/policies/jwt",
+    "crates/policies/jwt-sign",
     "crates/policies/local-rate-limit",
     "crates/policies/retry",
     "crates/policies/session",
@@ -86,6 +90,8 @@ default-members = [
     "crates/model-catalog",
     "crates/policies/api-key",
     "crates/policies/authorization",
+    "crates/policies/aws",
+    "crates/policies/azure",
     "crates/policies/basic-auth",
     "crates/policies/buffer",
     "crates/policies/compression",
@@ -94,8 +100,10 @@ default-members = [
     "crates/policies/csrf",
     "crates/policies/delay",
     "crates/policies/filters",
+    "crates/policies/gcp",
     "crates/policies/health",
     "crates/policies/jwt",
+    "crates/policies/jwt-sign",
     "crates/policies/local-rate-limit",
     "crates/policies/retry",
     "crates/policies/session",
@@ -136,6 +144,8 @@ agent-model-catalog = { path = "crates/model-catalog" }
 agent-policy = { path = "crates/policy-core" }
 agent-policy-api-key = { path = "crates/policies/api-key", default-features = false }
 agent-policy-authorization = { path = "crates/policies/authorization", default-features = false }
+agent-policy-aws = { path = "crates/policies/aws", default-features = false }
+agent-policy-azure = { path = "crates/policies/azure", default-features = false }
 agent-policy-basic-auth = { path = "crates/policies/basic-auth", default-features = false }
 agent-policy-buffer = { path = "crates/policies/buffer" }
 agent-policy-compression = { path = "crates/policies/compression" }
@@ -144,8 +154,10 @@ agent-policy-cors = { path = "crates/policies/cors" }
 agent-policy-csrf = { path = "crates/policies/csrf" }
 agent-policy-delay = { path = "crates/policies/delay" }
 agent-policy-filters = { path = "crates/policies/filters" }
+agent-policy-gcp = { path = "crates/policies/gcp", default-features = false }
 agent-policy-health = { path = "crates/policies/health" }
 agent-policy-jwt = { path = "crates/policies/jwt", default-features = false }
+agent-policy-jwt-sign = { path = "crates/policies/jwt-sign", default-features = false }
 agent-policy-local-rate-limit = { path = "crates/policies/local-rate-limit" }
 agent-policy-retry = { path = "crates/policies/retry", default-features = false }
 agent-policy-session = { path = "crates/policies/session", default-features = false }

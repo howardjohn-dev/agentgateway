@@ -6,10 +6,12 @@ use azure_identity::UserAssignedId;
 use secrecy::{ExposeSecret, SecretString};
 use tracing::trace;
 
-use super::BackendAuthError;
-use crate::serdes::schema;
-use crate::util::ErrorContext;
-use crate::{apply, client, ser_redact};
+use agent_core::ErrorContext;
+use agent_core::serdes::*;
+use agent_credentials::{BackendAuthError, CLOUD_AUTH_TIMEOUT};
+use agent_discovery::Target;
+
+define_schema_aliases!();
 
 // The Rust sdk for Azure is the only one that requires users to manually specify their auth method
 // for all non-developer use-cases. Therefore, we have to carry these different options in our API....
@@ -114,15 +116,11 @@ impl Default for AzureAuth {
 const SCOPES: &[&str] = &["https://cognitiveservices.azure.com/.default"];
 const FOUNDRY_SCOPES: &[&str] = &["https://ai.azure.com/.default"];
 
-fn scopes_for_target<'a>(
-	auth: &'a AzureAuth,
-	target: &crate::types::agent::Target,
-) -> Vec<&'a str> {
+fn scopes_for_target<'a>(auth: &'a AzureAuth, target: &Target) -> Vec<&'a str> {
 	if !auth.scopes.is_empty() {
 		return auth.scopes.iter().map(String::as_str).collect();
 	}
-	if matches!(target, crate::types::agent::Target::Hostname(h, _) if h.ends_with(".services.ai.azure.com"))
-	{
+	if matches!(target, Target::Hostname(h, _) if h.ends_with(".services.ai.azure.com")) {
 		FOUNDRY_SCOPES.to_vec()
 	} else {
 		SCOPES.to_vec()
@@ -187,7 +185,7 @@ impl TokenCredential for DefaultAzureCredential {
 		if cached_index != usize::MAX
 			&& let Some((name, source)) = self.sources.get(cached_index)
 		{
-			trace!("DefaultAzureCredential: using cached credential: {name}");
+			trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: using cached credential: {name}");
 			return source.get_token(scopes, options).await;
 		}
 		// Try each credential in order, caching the first one that succeeds.
@@ -195,12 +193,12 @@ impl TokenCredential for DefaultAzureCredential {
 		for (index, (name, source)) in self.sources.iter().enumerate() {
 			match source.get_token(scopes, options.clone()).await {
 				Ok(token) => {
-					trace!("DefaultAzureCredential: authenticated with {name}");
+					trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: authenticated with {name}");
 					self.cached_source_index.store(index, Ordering::Relaxed);
 					return Ok(token);
 				},
 				Err(error) => {
-					trace!("DefaultAzureCredential: {name} failed: {error}");
+					trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: {name} failed: {error}");
 					errors.push(error);
 				},
 			}
@@ -314,12 +312,12 @@ fn has_managed_identity_env_vars() -> bool {
 	std::env::var_os("IDENTITY_ENDPOINT").is_some() || std::env::var_os("MSI_ENDPOINT").is_some()
 }
 
-async fn build_credential(
-	client: &client::Client,
+pub async fn build_credential(
+	client: Arc<dyn azure_core::http::HttpClient>,
 	auth: &AzureAuth,
 ) -> anyhow::Result<Arc<dyn TokenCredential>> {
 	let client_options = azure_core::http::ClientOptions {
-		transport: Some(azure_core::http::Transport::new(Arc::new(client.clone()))),
+		transport: Some(azure_core::http::Transport::new(client)),
 		..Default::default()
 	};
 	match &auth.kind {
@@ -405,11 +403,11 @@ async fn build_credential(
 					}),
 				) {
 					Ok(cred) => {
-						trace!("DefaultAzureCredential: added EnvironmentCredential to chain");
+						trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: added EnvironmentCredential to chain");
 						sources.push(("EnvironmentCredential", cred));
 					},
 					Err(e) => {
-						trace!("DefaultAzureCredential: EnvironmentCredential construction failed: {e}");
+						trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: EnvironmentCredential construction failed: {e}");
 						errors.push(format!("EnvironmentCredential: {e}"));
 					},
 				}
@@ -427,11 +425,11 @@ async fn build_credential(
 				},
 			)) {
 				Ok(cred) => {
-					trace!("DefaultAzureCredential: added WorkloadIdentityCredential to chain");
+					trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: added WorkloadIdentityCredential to chain");
 					sources.push(("WorkloadIdentityCredential", cred));
 				},
 				Err(e) => {
-					trace!("DefaultAzureCredential: WorkloadIdentityCredential not available: {e}");
+					trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: WorkloadIdentityCredential not available: {e}");
 					errors.push(format!("WorkloadIdentityCredential: {e}"));
 				},
 			}
@@ -449,14 +447,14 @@ async fn build_credential(
 				let should_try_mi = if has_managed_identity_env_vars() {
 					// A known endpoint is set (App Service, Service Fabric, etc.).
 					// Skip the IMDS probe — the SDK will use the env-var endpoint.
-					trace!("DefaultAzureCredential: managed-identity env vars detected, skipping IMDS probe");
+					trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: managed-identity env vars detected, skipping IMDS probe");
 					true
 				} else {
 					let reachable = imds_is_reachable().await;
 					if reachable {
-						trace!("DefaultAzureCredential: IMDS is reachable");
+						trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: IMDS is reachable");
 					} else {
-						trace!(
+						trace!(target: "agentgateway::http::auth::azure",
 							"DefaultAzureCredential: IMDS not reachable within {IMDS_PROBE_TIMEOUT:?}, skipping ManagedIdentityCredential"
 						);
 					}
@@ -472,11 +470,11 @@ async fn build_credential(
 					};
 					match azure_identity::ManagedIdentityCredential::new(Some(mi_options)) {
 						Ok(cred) => {
-							trace!("DefaultAzureCredential: added ManagedIdentityCredential to chain");
+							trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: added ManagedIdentityCredential to chain");
 							sources.push(("ManagedIdentityCredential", cred));
 						},
 						Err(e) => {
-							trace!("DefaultAzureCredential: ManagedIdentityCredential not available: {e}");
+							trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: ManagedIdentityCredential not available: {e}");
 							errors.push(format!("ManagedIdentityCredential: {e}"));
 						},
 					}
@@ -491,11 +489,11 @@ async fn build_credential(
 			// `az account get-access-token` or `azd auth token` under the hood.
 			match azure_identity::DeveloperToolsCredential::new(None) {
 				Ok(cred) => {
-					trace!("DefaultAzureCredential: added DeveloperToolsCredential to chain");
+					trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: added DeveloperToolsCredential to chain");
 					sources.push(("DeveloperToolsCredential", cred));
 				},
 				Err(e) => {
-					trace!("DefaultAzureCredential: DeveloperToolsCredential construction failed: {e}");
+					trace!(target: "agentgateway::http::auth::azure", "DefaultAzureCredential: DeveloperToolsCredential construction failed: {e}");
 					errors.push(format!("DeveloperToolsCredential: {e}"));
 				},
 			}
@@ -508,7 +506,7 @@ async fn build_credential(
 			}
 
 			if !errors.is_empty() {
-				trace!(
+				trace!(target: "agentgateway::http::auth::azure",
 					"DefaultAzureCredential: some credentials could not be constructed:\n{}",
 					errors.join("\n")
 				);
@@ -522,10 +520,10 @@ async fn build_credential(
 		},
 	}
 }
-pub(super) async fn get_token(
-	client: &client::Client,
+pub async fn get_token(
+	client: &(impl azure_core::http::HttpClient + Clone + 'static),
 	auth: &AzureAuth,
-	target: &crate::types::agent::Target,
+	target: &Target,
 ) -> Result<http::HeaderValue, BackendAuthError> {
 	let cache = match &auth.kind {
 		AzureAuthKind::Implicit { cached_cred, .. } => &cached_cred.0,
@@ -533,18 +531,18 @@ pub(super) async fn get_token(
 		AzureAuthKind::ExplicitConfig { cached_cred, .. } => &cached_cred.0,
 	};
 	let cred = cache
-		.get_or_try_init(|| build_credential(client, auth))
+		.get_or_try_init(|| build_credential(Arc::new(client.clone()), auth))
 		.await
 		.map_err(BackendAuthError::local)?
 		.clone();
 	let scopes = scopes_for_target(auth, target);
-	let token = tokio::time::timeout(super::CLOUD_AUTH_TIMEOUT, cred.get_token(&scopes, None))
+	let token = tokio::time::timeout(CLOUD_AUTH_TIMEOUT, cred.get_token(&scopes, None))
 		.await
 		.ctx("Azure token fetch timed out after 5s")
 		.map_err(BackendAuthError::credential_provider)?
 		.map_err(classify_azure_token_error)?;
 	let hv = azure_bearer_header(token.token.secret())?;
-	trace!("attached Azure token (scope: {})", scopes[0]);
+	trace!(target: "agentgateway::http::auth::azure", "attached Azure token (scope: {})", scopes[0]);
 	Ok(hv)
 }
 
@@ -672,24 +670,5 @@ mod tests {
 			r#"{"managedIdentity":{"userAssignedIdentity":{"clientId":"cid"}}}"#,
 		)
 		.expect("the existing managed identity shape must remain supported");
-	}
-
-	#[tokio::test]
-	async fn empty_managed_identity_builds_sdk_credential() {
-		let credential_source =
-			serde_json::from_str(r#"{"managedIdentity":{}}"#).expect("managed identity should parse");
-		let auth = AzureAuth {
-			kind: AzureAuthKind::ExplicitConfig {
-				credential_source,
-				cached_cred: Default::default(),
-			},
-			scopes: Vec::new(),
-		};
-		let config = crate::config::parse_config("{}".to_string(), None).expect("config");
-		let client = crate::client::Client::new(&config.dns, None, Default::default(), None);
-
-		build_credential(&client, &auth)
-			.await
-			.expect("system-assigned managed identity should build");
 	}
 }

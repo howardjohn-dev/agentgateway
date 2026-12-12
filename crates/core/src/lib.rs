@@ -5,6 +5,8 @@ pub mod copy;
 pub mod drain;
 pub mod durfmt;
 pub mod env;
+mod error;
+pub use error::ErrorContext;
 pub mod metrics;
 pub mod prelude;
 pub mod read_guard;

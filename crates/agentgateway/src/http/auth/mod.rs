@@ -1,17 +1,17 @@
-pub mod aws;
-pub mod azure;
+pub use agent_policy_aws as aws;
+pub use agent_policy_azure as azure;
 mod copilot;
-pub mod gcp;
-pub(crate) mod jws;
-pub mod jwt_sign;
+pub use agent_policy_gcp as gcp;
+pub use agent_policy_jwt_sign as jwt_sign;
+pub(crate) use jwt_sign::jws;
 pub mod oauth;
 
 use std::borrow::Cow;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ::http::HeaderValue;
-pub use agent_credentials::{AuthorizationLocation, DEFAULT_AUTHORIZATION_LOCATION};
-use anyhow::Context;
+pub use agent_credentials::{
+	AuthorizationLocation, BackendAuthError, DEFAULT_AUTHORIZATION_LOCATION,
+};
 pub use aws::{AwsAssumeRole, AwsAuth};
 pub use azure::AzureAuth;
 pub use gcp::GcpAuth;
@@ -30,43 +30,6 @@ use crate::proxy::ProxyError;
 use crate::proxy::ProxyError::ProcessingString;
 use crate::types::agent::{BackendTarget, Target};
 use crate::*;
-
-const CLOUD_AUTH_TIMEOUT: Duration = Duration::from_secs(5);
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct JwtClaimTimes {
-	issued_at: u64,
-	expires_at: u64,
-}
-
-fn unix_timestamp_now() -> anyhow::Result<u64> {
-	SystemTime::now()
-		.duration_since(UNIX_EPOCH)
-		.context("system clock is before the unix epoch")
-		.map(|duration| duration.as_secs())
-}
-
-fn jwt_claim_times(
-	now: u64,
-	lifetime: Duration,
-	issued_at_backdate: Duration,
-) -> anyhow::Result<JwtClaimTimes> {
-	let issued_at = now.saturating_sub(issued_at_backdate.as_secs());
-	let expires_at = now
-		.checked_add(numeric_date_seconds(lifetime))
-		.context("JWT lifetime overflows the exp timestamp")?;
-
-	Ok(JwtClaimTimes {
-		issued_at,
-		expires_at,
-	})
-}
-
-fn numeric_date_seconds(duration: Duration) -> u64 {
-	duration
-		.as_secs()
-		.saturating_add(u64::from(duration.subsec_nanos() > 0))
-}
 
 #[apply(schema_ser!)]
 pub enum BackendAuthKind {
@@ -124,24 +87,6 @@ pub struct BackendAuth {
 	pub kind: Option<BackendAuthKind>,
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub credentials: Vec<BackendAuthCredential>,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum BackendAuthError {
-	#[error(transparent)]
-	Local(anyhow::Error),
-	#[error(transparent)]
-	CredentialProvider(anyhow::Error),
-}
-
-impl BackendAuthError {
-	fn local(error: impl Into<anyhow::Error>) -> Self {
-		Self::Local(error.into())
-	}
-
-	fn credential_provider(error: impl Into<anyhow::Error>) -> Self {
-		Self::CredentialProvider(error.into())
-	}
 }
 
 impl BackendAuth {

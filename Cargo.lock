@@ -471,6 +471,55 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-policy-aws"
+version = "0.0.0"
+dependencies = [
+ "agent-cache",
+ "agent-cel-runtime",
+ "agent-core",
+ "agent-credentials",
+ "agent-http",
+ "agent-llm",
+ "anyhow",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sigv4",
+ "aws-smithy-runtime-api",
+ "aws-types",
+ "http",
+ "regex",
+ "schemars 1.2.1",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "agent-policy-azure"
+version = "0.0.0"
+dependencies = [
+ "agent-core",
+ "agent-credentials",
+ "agent-discovery",
+ "anyhow",
+ "async-trait",
+ "azure_core",
+ "azure_identity",
+ "http",
+ "schemars 1.2.1",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "agent-policy-basic-auth"
 version = "0.0.0"
 dependencies = [
@@ -619,6 +668,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-policy-gcp"
+version = "0.0.0"
+dependencies = [
+ "agent-core",
+ "agent-credentials",
+ "agent-discovery",
+ "agent-resources",
+ "anyhow",
+ "fs-err",
+ "google-cloud-auth",
+ "headers",
+ "http",
+ "once_cell",
+ "schemars 1.2.1",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "agent-policy-health"
 version = "0.0.0"
 dependencies = [
@@ -652,6 +724,26 @@ dependencies = [
  "serde_json",
  "serde_with",
  "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "agent-policy-jwt-sign"
+version = "0.0.0"
+dependencies = [
+ "agent-cel-runtime",
+ "agent-core",
+ "agent-credentials",
+ "agent-http",
+ "agent-resources",
+ "agent-xds",
+ "anyhow",
+ "jsonwebtoken",
+ "rstest",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
+ "serde_with",
  "tracing",
 ]
 
@@ -923,6 +1015,8 @@ dependencies = [
  "agent-policy",
  "agent-policy-api-key",
  "agent-policy-authorization",
+ "agent-policy-aws",
+ "agent-policy-azure",
  "agent-policy-basic-auth",
  "agent-policy-buffer",
  "agent-policy-compression",
@@ -931,8 +1025,10 @@ dependencies = [
  "agent-policy-csrf",
  "agent-policy-delay",
  "agent-policy-filters",
+ "agent-policy-gcp",
  "agent-policy-health",
  "agent-policy-jwt",
+ "agent-policy-jwt-sign",
  "agent-policy-local-rate-limit",
  "agent-policy-retry",
  "agent-policy-session",
@@ -950,18 +1046,13 @@ dependencies = [
  "assert_matches",
  "async-openai",
  "async-trait",
- "aws-config",
- "aws-credential-types",
  "aws-lc-rs",
- "aws-sigv4",
  "aws-smithy-runtime-api",
  "aws-smithy-types",
- "aws-types",
  "axum",
  "axum-core",
  "axum-extra",
  "azure_core",
- "azure_identity",
  "base64 0.23.1",
  "bytes",
  "cel",
@@ -975,7 +1066,6 @@ dependencies = [
  "futures",
  "futures-core",
  "futures-util",
- "google-cloud-auth",
  "hashbrown 0.17.2",
  "headers",
  "heck",

@@ -6,33 +6,6 @@ use super::*;
 use crate::http::jwt::Claims;
 use crate::llm::bedrock::AwsRegion;
 
-#[rstest::rstest]
-#[case::normal(100, Duration::from_secs(300), Duration::from_secs(10), 90, 400)]
-#[case::fractional_lifetime(100, Duration::from_millis(1500), Duration::from_secs(10), 90, 102)]
-#[case::issued_at_underflow(5, Duration::from_secs(30), Duration::from_secs(10), 0, 35)]
-fn test_jwt_claim_times(
-	#[case] now: u64,
-	#[case] lifetime: Duration,
-	#[case] issued_at_backdate: Duration,
-	#[case] expected_issued_at: u64,
-	#[case] expected_expires_at: u64,
-) {
-	assert_eq!(
-		jwt_claim_times(now, lifetime, issued_at_backdate).unwrap(),
-		JwtClaimTimes {
-			issued_at: expected_issued_at,
-			expires_at: expected_expires_at,
-		}
-	);
-}
-
-#[rstest::rstest]
-#[case::timestamp(u64::MAX, Duration::from_secs(1))]
-#[case::rounded_lifetime(1, Duration::new(u64::MAX, 1))]
-fn test_jwt_claim_times_rejects_expiration_overflow(#[case] now: u64, #[case] lifetime: Duration) {
-	assert!(jwt_claim_times(now, lifetime, Duration::from_secs(10)).is_err());
-}
-
 #[test]
 fn test_aws_auth_deserializes_assume_role() {
 	let implicit: AwsAuth = serde_json::from_value(serde_json::json!({
@@ -2238,4 +2211,25 @@ fn test_backend_auth_jwt_sign_registers_cel_expressions() {
 	let exprs: Vec<_> = auth.cel_expressions().collect();
 	assert_eq!(exprs.len(), 1);
 	assert_eq!(exprs[0].original_expression, "request.path");
+}
+
+#[tokio::test]
+async fn empty_managed_identity_builds_sdk_credential() {
+	use azure::{AzureAuth, AzureAuthKind};
+
+	let credential_source =
+		serde_json::from_str(r#"{"managedIdentity":{}}"#).expect("managed identity should parse");
+	let auth = AzureAuth {
+		kind: AzureAuthKind::ExplicitConfig {
+			credential_source,
+			cached_cred: Default::default(),
+		},
+		scopes: Vec::new(),
+	};
+	let config = crate::config::parse_config("{}".to_string(), None).expect("config");
+	let client = crate::client::Client::new(&config.dns, None, Default::default(), None);
+
+	azure::build_credential(Arc::new(client), &auth)
+		.await
+		.expect("system-assigned managed identity should build");
 }

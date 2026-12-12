@@ -11,6 +11,26 @@ use cookie::Cookie;
 
 define_schema_aliases!();
 
+pub const CLOUD_AUTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[derive(Debug, thiserror::Error)]
+pub enum BackendAuthError {
+	#[error(transparent)]
+	Local(anyhow::Error),
+	#[error(transparent)]
+	CredentialProvider(anyhow::Error),
+}
+
+impl BackendAuthError {
+	pub fn local(error: impl Into<anyhow::Error>) -> Self {
+		Self::Local(error.into())
+	}
+
+	pub fn credential_provider(error: impl Into<anyhow::Error>) -> Self {
+		Self::CredentialProvider(error.into())
+	}
+}
+
 pub mod api_key;
 pub mod jwt;
 pub mod basic {

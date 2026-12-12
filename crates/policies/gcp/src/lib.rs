@@ -13,11 +13,12 @@ use serde::Deserialize;
 use serde_json::Value;
 use tracing::trace;
 
-use super::BackendAuthError;
-use crate::serdes::{FileOrInline, schema};
-use crate::types::agent::Target;
-use crate::util::ErrorContext;
-use crate::{apply, const_string, ser_redact};
+use agent_core::ErrorContext;
+use agent_core::serdes::*;
+use agent_credentials::{BackendAuthError, CLOUD_AUTH_TIMEOUT};
+use agent_discovery::Target;
+
+define_schema_aliases!();
 
 const_string!(IdToken = "idToken");
 const_string!(AccessToken = "accessToken");
@@ -72,7 +73,7 @@ where
 {
 	Option::<FileOrInline>::deserialize(deserializer)?
 		.map(|input| {
-			crate::serdes::load_file_or_inline_during_parse(&input)
+			agent_resources::serdes::load_file_or_inline_during_parse(&input)
 				.map(|s| SecretString::from(s.trim().to_string()))
 				.map_err(|e| serde::de::Error::custom(e.to_string()))
 				.and_then(|credential| {
@@ -102,7 +103,7 @@ enum GcpCredentialState {
 }
 
 impl GcpCredential {
-	pub(crate) fn new(raw: SecretString) -> anyhow::Result<Self> {
+	pub fn new(raw: SecretString) -> anyhow::Result<Self> {
 		let json = parse_credential_json(&raw)?;
 		let credential_type = GcpCredentialType::from_json(&json)?;
 		let access_token = match credential_type {
@@ -120,13 +121,13 @@ impl GcpCredential {
 		})
 	}
 
-	pub(crate) fn new_invalid(reason: String) -> Self {
+	pub fn new_invalid(reason: String) -> Self {
 		Self {
 			state: GcpCredentialState::Invalid { reason },
 		}
 	}
 
-	pub(crate) fn invalid_reason(&self) -> Option<&str> {
+	pub fn invalid_reason(&self) -> Option<&str> {
 		match &self.state {
 			GcpCredentialState::Invalid { reason } => Some(reason),
 			GcpCredentialState::Valid { .. } => None,
@@ -134,7 +135,7 @@ impl GcpCredential {
 	}
 }
 
-pub(crate) fn sanitize_credential_error(error: &anyhow::Error) -> String {
+pub fn sanitize_credential_error(error: &anyhow::Error) -> String {
 	let message = error.to_string();
 	if message.starts_with("failed to parse GCP credential JSON") {
 		return "failed to parse GCP credential JSON".to_string();
@@ -413,21 +414,18 @@ async fn fetch_id_token(aud: &str) -> anyhow::Result<String> {
 	}
 }
 
-pub(super) async fn insert_token(
+pub async fn insert_token(
 	g: &GcpAuth,
 	call_target: &Target,
 	hm: &mut HeaderMap,
 ) -> Result<(), BackendAuthError> {
 	let token = fetch_token(g, call_target).await?;
 	insert_provider_token(&token, hm)?;
-	trace!("attached GCP token");
+	trace!(target: "agentgateway::http::auth::gcp", "attached GCP token");
 	Ok(())
 }
 
-pub(super) async fn fetch_token(
-	g: &GcpAuth,
-	call_target: &Target,
-) -> Result<String, BackendAuthError> {
+pub async fn fetch_token(g: &GcpAuth, call_target: &Target) -> Result<String, BackendAuthError> {
 	let credential = match g {
 		GcpAuth::IdToken { credential, .. } | GcpAuth::AccessToken { credential, .. } => credential,
 	};
@@ -435,7 +433,7 @@ pub(super) async fn fetch_token(
 		.as_ref()
 		.and_then(|credential| credential.invalid_reason())
 	{
-		tracing::debug!(error = %reason, "rejecting request: GCP credential configuration is invalid");
+		tracing::debug!(target: "agentgateway::http::auth::gcp", error = %reason, "rejecting request: GCP credential configuration is invalid");
 		return Err(BackendAuthError::Local(anyhow!(
 			"GCP credential configuration is invalid"
 		)));
@@ -457,14 +455,14 @@ pub(super) async fn fetch_token(
 			};
 			match credential {
 				Some(credential) => tokio::time::timeout(
-					super::CLOUD_AUTH_TIMEOUT,
+					CLOUD_AUTH_TIMEOUT,
 					explicit_id_token(aud.as_ref(), credential),
 				)
 				.await
 				.ctx("GCP ID token fetch timed out after 5s")
 				.map_err(BackendAuthError::credential_provider)?
 				.map_err(classify_gcp_credential_error)?,
-				None => tokio::time::timeout(super::CLOUD_AUTH_TIMEOUT, fetch_id_token(aud.as_ref()))
+				None => tokio::time::timeout(CLOUD_AUTH_TIMEOUT, fetch_id_token(aud.as_ref()))
 					.await
 					.ctx("GCP ID token fetch timed out after 5s")
 					.map_err(BackendAuthError::credential_provider)?
@@ -473,7 +471,7 @@ pub(super) async fn fetch_token(
 		},
 		GcpAuth::AccessToken { credential, .. } => match credential {
 			Some(credential) => {
-				tokio::time::timeout(super::CLOUD_AUTH_TIMEOUT, explicit_access_token(credential))
+				tokio::time::timeout(CLOUD_AUTH_TIMEOUT, explicit_access_token(credential))
 					.await
 					.ctx("GCP access token fetch timed out after 5s")
 					.map_err(BackendAuthError::credential_provider)?
@@ -481,7 +479,7 @@ pub(super) async fn fetch_token(
 			},
 			None => {
 				let credentials = creds().map_err(BackendAuthError::local)?;
-				let token = tokio::time::timeout(super::CLOUD_AUTH_TIMEOUT, credentials.access_token())
+				let token = tokio::time::timeout(CLOUD_AUTH_TIMEOUT, credentials.access_token())
 					.await
 					.ctx("GCP access token fetch timed out after 5s")
 					.map_err(BackendAuthError::credential_provider)?
