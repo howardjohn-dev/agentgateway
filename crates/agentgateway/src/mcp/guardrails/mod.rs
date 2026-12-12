@@ -21,19 +21,7 @@ use crate::types::agent::SimpleBackendReference;
 use crate::types::agent::SimpleBackendReferenceWithPolicies;
 use crate::*;
 
-/// Per-request bag of values that `mcpGuardrails` request-phase processors attach via
-/// `McpRequestResult.metadata`. Merged into the request extensions and exposed
-/// to CEL as `mcpGuardrails.<key>` for backend request filters (e.g. `transformation`).
-/// Multiple processors merge into the same map; later writes win on key collisions.
-#[apply(schema!)]
-#[derive(Default, ::cel::DynamicType)]
-pub struct McpGuardrailsDynamicMetadata(serde_json::Map<String, serde_json::Value>);
-
-impl McpGuardrailsDynamicMetadata {
-	pub fn is_empty(&self) -> bool {
-		self.0.is_empty()
-	}
-}
+pub use agent_cel_runtime::McpGuardrailsDynamicMetadata;
 
 mod client;
 mod expression;

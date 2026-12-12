@@ -2869,7 +2869,7 @@ fn rejects_only_expired_jwt_subject_tokens(
 		payload.insert("exp".into(), exp);
 	}
 	let token =
-		crate::http::jwt::tests::build_signed_token_with_payload("untrusted-key", payload.into());
+		agent_policy_jwt::testing::build_signed_token_with_payload("untrusted-key", payload.into());
 	req.headers_mut().insert(
 		::http::header::AUTHORIZATION,
 		format!("Bearer {token}").parse().unwrap(),

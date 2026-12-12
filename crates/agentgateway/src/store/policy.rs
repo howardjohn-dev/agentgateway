@@ -9,23 +9,10 @@ use crate::proxy::httpproxy::PolicyClient;
 use crate::proxy::{ProxyError, dtrace};
 use crate::telemetry::log::RequestLog;
 
-pub trait HasExpressions: Send + Sync + 'static {
-	/// Returns a list of expressions that are used in this policy.
-	/// Any expressions used in the policy MUST be included here or they will be ignored.
-	/// Policies that are also response policies MUST include the response-side expressions as well.
-	fn expressions(&self) -> impl Iterator<Item = &Expression> {
-		std::iter::empty()
-	}
-}
+pub use agent_policy::HasExpressions;
 
 pub trait PolicyExpressions {
 	fn register_expressions(&self, ctx: &mut ContextBuilder);
-}
-
-impl<T: RequestPolicyTrait> HasExpressions for T {
-	fn expressions(&self) -> impl Iterator<Item = &Expression> {
-		RequestPolicyTrait::expressions(self)
-	}
 }
 
 /// Request policies are policies that run on the request side. These will run exactly once per request,
@@ -33,43 +20,60 @@ impl<T: RequestPolicyTrait> HasExpressions for T {
 /// Policies that need to do response-time processing will additionally be called on the response phase
 /// through the ResponsePolicyTrait trait; the same policy struct will be used for both.
 #[allow(async_fn_in_trait)]
-pub trait RequestPolicyTrait: Send + Sync + 'static {
+pub trait RequestPolicyTrait: HasExpressions {
 	async fn apply(
 		&self,
 		client: &PolicyClient,
 		log: &mut RequestLog,
 		req: &mut crate::http::Request,
 	) -> Result<crate::http::PolicyResponse, ProxyError>;
+}
 
-	/// Returns a list of expressions that are used in this policy.
-	/// Any expressions used in the policy MUST be included here or they will be ignored.
-	/// Policies that are also response policies MUST include the response-side expressions as well.
-	fn expressions(&self) -> impl Iterator<Item = &Expression> {
-		std::iter::empty()
+/// Keep state that outlives the request phase with the exchange log.
+trait RequestState {
+	fn retain(self, log: &mut RequestLog);
+}
+
+impl RequestState for std::convert::Infallible {
+	fn retain(self, _: &mut RequestLog) {
+		match self {}
 	}
 }
 
-/// Bridges request-only policies implemented against `agent_policy` into the gateway.
+impl RequestState for crate::http::budget::BudgetSettlement {
+	fn retain(self, log: &mut RequestLog) {
+		log.budgets.push(self);
+	}
+}
+
+impl RequestState for Vec<crate::http::concurrencylimit::Permit> {
+	fn retain(self, log: &mut RequestLog) {
+		// The log moves into upgraded connections and CONNECT tunnels and lives until
+		// the response body finishes, so permits cover the whole exchange.
+		log.concurrency_permits.extend(self);
+	}
+}
+
 impl<T> RequestPolicyTrait for T
 where
-	T: agent_policy::RequestPolicy<ResponseState = std::convert::Infallible>,
+	T: agent_policy::RequestPolicy,
+	T::ResponseState: RequestState,
 	T::Error: Into<ProxyError>,
 {
 	async fn apply(
 		&self,
 		_client: &PolicyClient,
-		_log: &mut RequestLog,
+		log: &mut RequestLog,
 		req: &mut crate::http::Request,
 	) -> Result<crate::http::PolicyResponse, ProxyError> {
 		let ctx = agent_policy::PolicyContext::new(&crate::proxy::policy_host::GatewayCel);
 		let action = agent_policy::RequestPolicy::apply(self, ctx, req)
 			.await
 			.map_err(Into::into)?;
+		if let Some(state) = action.response_state {
+			state.retain(log);
+		}
 		Ok(action.response)
-	}
-
-	fn expressions(&self) -> impl Iterator<Item = &Expression> {
-		agent_policy::RequestPolicy::expressions(self)
 	}
 }
 
@@ -83,6 +87,17 @@ pub trait ResponsePolicyTrait: Send + Sync + 'static {
 		log: &mut RequestLog,
 		resp: &mut crate::http::Response,
 	) -> Result<crate::http::PolicyResponse, ProxyError>;
+}
+
+impl ResponsePolicyTrait for crate::http::buffer::Buffer {
+	async fn apply(
+		&self,
+		_log: &mut crate::telemetry::log::RequestLog,
+		res: &mut crate::http::Response,
+	) -> Result<crate::http::PolicyResponse, ProxyError> {
+		self.apply_to_response(res).await?;
+		Ok(Default::default())
+	}
 }
 
 /// A backend policy is a policy that runs per-backend. These are similar to request policies except run on
@@ -101,6 +116,43 @@ pub trait BackendPolicyTrait: Send + Sync + 'static {
 	/// Policies that are also response policies MUST include the response-side expressions as well.
 	fn expressions(&self) -> impl Iterator<Item = &Expression> {
 		std::iter::empty()
+	}
+}
+
+impl ResponsePolicyTrait for crate::http::transformation_cel::Transformation {
+	async fn apply(
+		&self,
+		log: &mut RequestLog,
+		resp: &mut Response,
+	) -> Result<crate::http::PolicyResponse, ProxyError> {
+		self
+			.apply_response(resp, log.request_snapshot.as_deref())
+			.map_err(crate::proxy::ProxyError::Processing)?;
+		Ok(crate::http::PolicyResponse::default())
+	}
+}
+
+impl<T> BackendPolicyTrait for T
+where
+	T: agent_policy::BackendPolicy,
+	T::Error: Into<ProxyError>,
+{
+	async fn apply(
+		&self,
+		_client: &PolicyClient,
+		_log: &mut Option<&mut RequestLog>,
+		req: &mut crate::http::Request,
+	) -> Result<crate::http::PolicyResponse, ProxyError> {
+		self
+			.apply_backend(
+				agent_policy::PolicyContext::new(&crate::proxy::policy_host::GatewayCel),
+				req,
+			)
+			.await
+			.map_err(Into::into)
+	}
+	fn expressions(&self) -> impl Iterator<Item = &Expression> {
+		agent_policy::BackendPolicy::expressions(self)
 	}
 }
 

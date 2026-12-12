@@ -339,3 +339,27 @@ async fn a_rejected_request_releases_the_slots_it_took() {
 	assert_eq!(drain(bob).await, 200);
 	assert_eq!(drain(held.await.unwrap()).await, 200);
 }
+
+#[test]
+fn keys_separate_requested_models() {
+	use crate::http::concurrencylimit::ConcurrencyLimit;
+	use crate::proxy::policy_host::GatewayCel;
+	let limit = ConcurrencyLimit::new(
+		1,
+		Some(std::sync::Arc::new(
+			crate::cel::Expression::new_strict("llm.requestModel").unwrap(),
+		)),
+	);
+	let with_model = |model: &str| {
+		let mut req = ::http::Request::new(crate::http::Body::empty());
+		req.extensions_mut().insert(crate::cel::RequestModel {
+			request_model: model.into(),
+			original_model: model.into(),
+		});
+		req
+	};
+	let qwen = with_model("qwen3");
+	let _held = limit.take(&GatewayCel, &qwen).unwrap();
+	assert!(limit.take(&GatewayCel, &qwen).is_err());
+	limit.take(&GatewayCel, &with_model("llama")).unwrap();
+}

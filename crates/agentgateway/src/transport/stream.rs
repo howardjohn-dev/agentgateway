@@ -23,16 +23,7 @@ use crate::transport::rewind;
 use crate::transport::rewind::RewindSocket;
 use crate::types::frontend::TCP;
 
-#[derive(Debug, Clone)]
-pub struct TCPConnectionInfo {
-	pub peer_addr: SocketAddr,
-	pub local_addr: SocketAddr,
-	pub start: Instant,
-	/// Original TCP peer address before PROXY protocol parsing.
-	/// For PROXY protocol connections, this is ztunnel's address (useful for debugging).
-	/// For regular connections, this is None.
-	pub raw_peer_addr: Option<SocketAddr>,
-}
+pub use agent_core::TCPConnectionInfo;
 
 #[derive(Debug, Clone, Eq, PartialEq, Copy)]
 pub enum Alpn {

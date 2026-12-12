@@ -33,6 +33,17 @@ pub struct Client {
 	allow_dynamic_loopback: bool,
 }
 
+#[async_trait::async_trait]
+impl agent_resources::HttpClient for Client {
+	async fn get(&self, url: &::http::Uri) -> anyhow::Result<agent_http::Response> {
+		let req = ::http::Request::builder()
+			.uri(url)
+			.body(agent_http::Body::empty())
+			.expect("builder should succeed");
+		Ok(self.simple_call(req).await?)
+	}
+}
+
 impl Debug for Client {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		f.debug_struct("Client").finish()

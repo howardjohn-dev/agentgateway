@@ -572,6 +572,12 @@ impl RemoteRateLimit {
 	}
 }
 
+impl crate::store::HasExpressions for RemoteRateLimit {
+	fn expressions(&self) -> impl Iterator<Item = &Expression> {
+		RemoteRateLimit::expressions(self)
+	}
+}
+
 impl crate::store::RequestPolicyTrait for RemoteRateLimit {
 	async fn apply(
 		&self,
@@ -580,10 +586,6 @@ impl crate::store::RequestPolicyTrait for RemoteRateLimit {
 		req: &mut Request,
 	) -> Result<PolicyResponse, ProxyError> {
 		self.check(client.clone(), req).await
-	}
-
-	fn expressions(&self) -> impl Iterator<Item = &Expression> {
-		RemoteRateLimit::expressions(self)
 	}
 }
 

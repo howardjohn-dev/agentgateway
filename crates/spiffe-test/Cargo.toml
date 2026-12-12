@@ -1,0 +1,15 @@
+[package]
+name = "agent-spiffe-test"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[dependencies]
+futures.workspace = true
+protos = { workspace = true, features = ["spiffe-test-server"] }
+rcgen.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true

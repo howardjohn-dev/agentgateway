@@ -9,7 +9,7 @@ publish = { workspace = true }
 path = "src/lib.rs"
 
 [features]
-# Fake spiffe socket server for testing. Enabled via agentgateway's dev-dependencies; not for production.
+# SPIFFE Workload API server bindings for agent-spiffe-test.
 spiffe-test-server = []
 
 [dependencies]

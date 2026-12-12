@@ -1,0 +1,32 @@
+[package]
+name = "agent-policy-transformation"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agent-cel-runtime/crypto-aws-lc"]
+crypto-symcrypt = ["agent-cel-runtime/crypto-symcrypt"]
+fips = ["agent-cel-runtime/fips"]
+schema = ["dep:schemars", "agent-cel-runtime/schema", "agent-core/schema", "agent-policy/schema"]
+
+[dependencies]
+agent-cel-runtime.workspace = true
+agent-core.workspace = true
+agent-http.workspace = true
+agent-policy.workspace = true
+anyhow.workspace = true
+bytes.workspace = true
+http.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+url.workspace = true

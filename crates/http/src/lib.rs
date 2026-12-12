@@ -1,8 +1,15 @@
 mod body;
+pub mod bufferbody;
 mod buflist;
 mod idle_timeout;
 mod peekbody;
 mod recordbody;
+mod request;
+pub mod tests_common;
+pub use request::{
+	iter_request_cookies, modify_query_parameters, modify_req, modify_req_uri, query_parameter,
+	read_request_cookie, set_path_keep_query, strip_request_cookies_by_prefix,
+};
 
 pub use body::{Body, BodyContent, BodyExtension, BodyObserver, BodyTimeoutError, ReplayBodyState};
 pub use buflist::BufList;
@@ -253,3 +260,64 @@ pub mod x_headers {
 		hm.insert(name, HeaderValue::from(value));
 	}
 }
+
+/// RequestDeadline is an HTTP Extension that signals the deadline of the route's request timeout.
+#[derive(Debug, Clone, Copy)]
+pub struct RequestDeadline(pub std::time::Instant);
+
+/// Read with the request's size limit and remaining body deadline.
+pub async fn read_req_body(req: Request) -> Result<bytes::Bytes, axum_core::Error> {
+	let lim = buffer_limit(&req);
+	read_body_with_limit(req.into_body(), lim).await
+}
+
+/// Read with the response's size limit and remaining body deadline.
+pub async fn read_resp_body(resp: Response) -> Result<bytes::Bytes, axum_core::Error> {
+	let lim = response_buffer_limit(&resp);
+	read_body_with_limit(resp.into_body(), lim).await
+}
+
+/// Read with the response's size limit and remaining body deadline, retaining its headers.
+pub async fn read_response_body(
+	resp: Response,
+) -> Result<(::http::response::Parts, bytes::Bytes), axum_core::Error> {
+	let lim = response_buffer_limit(&resp);
+	let (h, b) = resp.into_parts();
+	read_body_with_limit(b, lim).await.map(|b| (h, b))
+}
+
+/// Inspect within the remaining body deadline.
+pub async fn inspect_body(req: &mut Request) -> anyhow::Result<BodyInspection> {
+	let lim = buffer_limit(req);
+	req.body_mut().inspect(lim).await
+}
+
+/// Inspect within the remaining body deadline.
+pub async fn inspect_response_body(resp: &mut Response) -> anyhow::Result<BodyInspection> {
+	let lim = response_buffer_limit(resp);
+	resp.body_mut().inspect(lim).await
+}
+
+pub fn version_str(v: &http::Version) -> &'static str {
+	match *v {
+		http::Version::HTTP_09 => "HTTP/0.9",
+		http::Version::HTTP_10 => "HTTP/1.0",
+		http::Version::HTTP_11 => "HTTP/1.1",
+		http::Version::HTTP_2 => "HTTP/2",
+		http::Version::HTTP_3 => "HTTP/3",
+		_ => "unknown",
+	}
+}
+
+pub fn parse_grpc_status(headers: &HeaderMap) -> Option<u8> {
+	headers
+		.get("grpc-status")
+		.and_then(|status| std::str::from_utf8(status.as_bytes()).ok())
+		.and_then(|status| status.parse().ok())
+}
+
+/// Parsed JSON corresponding to the current body bytes.
+#[derive(Clone)]
+pub struct ParsedJson(pub serde_json::Value);
+
+impl BodyExtension for ParsedJson {}

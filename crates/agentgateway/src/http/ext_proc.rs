@@ -10,7 +10,6 @@ use prost_wkt_types::Struct;
 use proto::processing_request::Request;
 use proto::processing_response::Response;
 use protos::envoy::service::ext_proc::v3::ProtocolConfiguration;
-use serde_json::Value as JsonValue;
 use tokio::sync::mpsc::{Receiver, Sender};
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_util::sync::CancellationToken;
@@ -82,9 +81,7 @@ pub enum Error {
 	InvalidHeaderValue(#[from] http::header::InvalidHeaderValue),
 }
 
-#[apply(schema!)]
-#[derive(Default, ::cel::DynamicType)]
-pub struct ExtProcDynamicMetadata(serde_json::Map<String, JsonValue>);
+pub use agent_cel_runtime::ExtProcDynamicMetadata;
 
 #[allow(warnings)]
 #[allow(clippy::derive_partial_eq_without_eq)]

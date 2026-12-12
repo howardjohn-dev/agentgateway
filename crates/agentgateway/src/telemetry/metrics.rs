@@ -66,32 +66,7 @@ pub enum GuardrailPhase {
 	Response,
 }
 
-#[derive(
-	Copy,
-	Clone,
-	Hash,
-	Debug,
-	PartialEq,
-	Eq,
-	PartialOrd,
-	Ord,
-	prometheus_client::encoding::EncodeLabelValue,
-	Default,
-	serde::Serialize,
-	serde::Deserialize,
-)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-// Ordered by severity so guards can retain the most severe result.
-pub enum GuardrailAction {
-	#[default]
-	Allow,
-	FailOpen,
-	// Guard ran in observe mode: the verdict was recorded but not enforced.
-	Audit,
-	Mask,
-	Reject,
-}
+pub use agent_cel_runtime::GuardrailAction;
 
 #[derive(Clone, Hash, Default, Debug, PartialEq, Eq, EncodeLabelSet)]
 pub struct GuardrailLabels {
@@ -302,38 +277,7 @@ pub struct SubstrateRouteLabels {
 	pub ate_router_resume: EncodeDisplay<ResumeDisposition>,
 }
 
-#[derive(
-	Copy,
-	Clone,
-	Hash,
-	Debug,
-	PartialEq,
-	Eq,
-	prometheus_client::encoding::EncodeLabelValue,
-	Default,
-	serde::Serialize,
-	serde::Deserialize,
-)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub enum OutboundCallKind {
-	/// The primary backend call
-	#[default]
-	Primary,
-	/// A callout as part of a policy execution
-	Policy,
-	/// A mirrored call
-	Mirror,
-}
-
-impl OutboundCallKind {
-	pub const fn as_str(self) -> &'static str {
-		match self {
-			Self::Primary => "Primary",
-			Self::Policy => "Policy",
-			Self::Mirror => "Mirror",
-		}
-	}
-}
+pub use agent_core::metrics::OutboundCallKind;
 
 #[derive(Copy, Clone, Hash, Debug, PartialEq, Eq, EncodeLabelSet)]
 pub struct OutboundCallLabels {

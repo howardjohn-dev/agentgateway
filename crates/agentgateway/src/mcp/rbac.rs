@@ -1,10 +1,7 @@
 use std::sync::Arc;
 
-use ::cel::Value;
-use ::cel::objects::{KeyRef, MapValue};
 use agent_core::strng::Strng;
 use serde::Serialize;
-use vector_map::VecMap;
 
 use crate::cel::ContextBuilder;
 use crate::http::authorization::{RuleSet, RuleSets};
@@ -67,68 +64,7 @@ impl McpAuthorizationSet {
 	}
 }
 
-#[apply(schema!)]
-#[derive(Eq, PartialEq)]
-pub enum ResourceType {
-	/// The tool being accessed
-	Tool(ResourceId),
-	/// The prompt being accessed
-	Prompt(ResourceId),
-	/// The resource being accessed
-	Resource(ResourceId),
-	/// The task being accessed (SEP-2663); `name` is the task ID.
-	Task(ResourceId),
-}
-
-impl cel::DynamicType for ResourceType {
-	fn materialize(&self) -> Value<'_> {
-		let (n, t) = match self {
-			ResourceType::Tool(t) => ("tool", t),
-			ResourceType::Prompt(t) => ("prompt", t),
-			ResourceType::Resource(t) => ("resource", t),
-			ResourceType::Task(t) => ("task", t),
-		};
-		Value::Map(MapValue::Borrow(VecMap::from_iter([(
-			KeyRef::String(n.into()),
-			t.materialize(),
-		)])))
-	}
-
-	fn field(&self, field: &str) -> Option<Value<'_>> {
-		match (self, field) {
-			(ResourceType::Tool(t), "tool") => Some(t.materialize()),
-			(ResourceType::Prompt(t), "prompt") => Some(t.materialize()),
-			(ResourceType::Resource(t), "resource") => Some(t.materialize()),
-			(ResourceType::Task(t), "task") => Some(t.materialize()),
-			_ => None,
-		}
-	}
-}
-
-#[apply(schema!)]
-#[derive(Eq, PartialEq, ::cel::DynamicType)]
-pub struct ResourceId {
-	#[serde(default)]
-	/// The target of the resource
-	target: String,
-	#[serde(rename = "name", default)]
-	/// The name of the resource
-	id: String,
-}
-
-impl ResourceId {
-	pub fn new(target: String, id: String) -> Self {
-		Self { target, id }
-	}
-
-	pub fn target(&self) -> &str {
-		&self.target
-	}
-
-	pub fn name(&self) -> &str {
-		&self.id
-	}
-}
+pub use agent_cel_runtime::mcp::{ResourceId, ResourceType};
 
 #[cfg(test)]
 mod tests {

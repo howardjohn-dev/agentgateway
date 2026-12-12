@@ -30,8 +30,8 @@ pub mod cel;
 pub mod client;
 pub mod config;
 pub mod control;
-pub mod crypto;
-pub mod database;
+pub use agent_crypto as crypto;
+pub use agent_database as database;
 pub mod http;
 pub mod json;
 pub mod llm;
@@ -39,7 +39,7 @@ pub mod management;
 pub mod mcp;
 pub mod parse;
 pub mod proxy;
-pub mod resource_manager;
+pub use agent_resources as resource_manager;
 pub mod serdes;
 pub mod store;
 pub mod telemetry;
@@ -860,24 +860,7 @@ impl ConfigReloadStatus {
 	}
 }
 
-/// A source of model cost catalog data.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(untagged)]
-pub enum ModelCatalogSource {
-	File {
-		/// Path to a file on disk containing the model cost catalog.
-		file: PathBuf,
-	},
-	Inline {
-		/// Model cost catalog provided inline as a string.
-		inline: String,
-	},
-	InlineCatalog {
-		/// Model cost catalog provided inline as structured data.
-		inline: llm::catalog::Catalog,
-	},
-}
+pub use agent_model_catalog::ModelCatalogSource;
 
 #[apply(schema!)]
 pub struct McpConfig {

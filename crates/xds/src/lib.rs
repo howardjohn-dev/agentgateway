@@ -10,6 +10,7 @@ use self::service::discovery::v3::DeltaDiscoveryRequest;
 
 mod client;
 pub mod metrics;
+pub mod proto;
 mod types;
 use tokio::sync::mpsc;
 

@@ -4864,7 +4864,7 @@ async fn mcp_authentication_after_route_jwt(
 	#[case] audiences: &[&str],
 	#[case] expected_status: reqwest::StatusCode,
 ) {
-	use crate::http::jwt::tests::build_signed_token_with_payload;
+	use agent_policy_jwt::testing::build_signed_token_with_payload;
 
 	let (jwks, authn) = mcp_jwt_authentication(mode);
 	let exp = std::time::SystemTime::now()
@@ -4935,8 +4935,8 @@ async fn mcp_authentication_after_route_jwt(
 #[case::route(ExpiredExchangeCase::Route)]
 #[tokio::test]
 async fn expired_exchange_subject_is_rejected(#[case] scenario: ExpiredExchangeCase) {
-	use crate::http::jwt::tests::build_signed_token_with_payload;
 	use crate::types::agent::{Backend, BackendTarget, BackendWithPolicies, ResourceName};
+	use agent_policy_jwt::testing::build_signed_token_with_payload;
 
 	let mode = if scenario == ExpiredExchangeCase::Stripped {
 		McpAuthenticationMode::Permissive

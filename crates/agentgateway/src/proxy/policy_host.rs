@@ -52,6 +52,15 @@ impl PolicyTrace for GatewayPolicyTrace {
 		dtrace::trace(|trace| trace.policy_event(gateway_severity(severity), kind, details()));
 	}
 
+	fn structured_event(
+		&self,
+		kind: &'static str,
+		severity: TraceSeverity,
+		details: &dyn Fn() -> serde_json::Value,
+	) {
+		dtrace::pol_event!(kind, gateway_severity(severity), details = details());
+	}
+
 	fn result(
 		&self,
 		kind: &'static str,

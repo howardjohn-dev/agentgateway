@@ -150,6 +150,8 @@ fn default_token_exchange() -> TokenExchangeClient {
 	)
 }
 
+impl crate::store::HasExpressions for SubstrateEgress {}
+
 impl RequestPolicyTrait for SubstrateEgress {
 	async fn apply(
 		&self,

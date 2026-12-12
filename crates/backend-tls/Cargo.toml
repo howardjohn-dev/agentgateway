@@ -1,0 +1,44 @@
+[package]
+name = "agent-backend-tls"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agent-crypto/crypto-aws-lc", "agent-spiffe/crypto-aws-lc", "agent-tls/crypto-aws-lc"]
+crypto-symcrypt = [
+    "agent-crypto/crypto-symcrypt",
+    "agent-spiffe/crypto-symcrypt",
+    "agent-tls/crypto-symcrypt",
+]
+fips = ["agent-crypto/fips", "agent-spiffe/fips", "agent-tls/fips"]
+schema = ["dep:schemars", "agent-core/schema", "agent-crypto/schema", "agent-tls/schema"]
+
+[dependencies]
+agent-core.workspace = true
+agent-crypto.workspace = true
+agent-discovery.workspace = true
+agent-resources.workspace = true
+agent-spiffe.workspace = true
+agent-tls.workspace = true
+anyhow.workspace = true
+arc-swap.workspace = true
+fs-err.workspace = true
+http.workspace = true
+once_cell.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+rustls-pki-types.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_with.workspace = true
+spiffe.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+x509-parser.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+tempfile.workspace = true

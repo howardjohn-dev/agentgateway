@@ -23,7 +23,10 @@ use crate::types::agent::Target;
 use crate::*;
 
 pub mod caclient;
-pub mod spiffe;
+pub use agent_spiffe as spiffe;
+
+#[cfg(all(test, unix))]
+mod spiffe_tests;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub enum RootCert {

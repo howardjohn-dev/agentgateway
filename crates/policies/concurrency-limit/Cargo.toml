@@ -1,0 +1,24 @@
+[package]
+name = "agent-policy-concurrency-limit"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+schema = ["dep:schemars", "agent-core/schema", "agent-policy/schema"]
+
+[dependencies]
+agent-core.workspace = true
+agent-http.workspace = true
+agent-policy.workspace = true
+dashmap.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+agent-policy = { workspace = true, features = ["testing"] }
+http.workspace = true

@@ -39,7 +39,7 @@ pub use agent_llm::{azure, bedrock, vertex};
 /// Default body buffer limit once a request enters LLM processing.
 pub const DEFAULT_BUFFER_LIMIT: usize = 32 * 1024 * 1024;
 
-pub mod catalog;
+pub use agent_model_catalog as catalog;
 pub mod discovery;
 pub mod policy;
 

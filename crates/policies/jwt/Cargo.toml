@@ -1,0 +1,42 @@
+[package]
+name = "agent-policy-jwt"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agent-credentials/crypto-aws-lc", "agent-crypto/crypto-aws-lc"]
+crypto-symcrypt = ["agent-credentials/crypto-symcrypt", "agent-crypto/crypto-symcrypt"]
+fips = ["agent-credentials/fips", "agent-crypto/fips"]
+schema = [
+    "dep:schemars",
+    "agent-core/schema",
+    "agent-credentials/schema",
+    "agent-policy/schema",
+    "agent-resources/schema",
+]
+testing = []
+
+[dependencies]
+agent-core.workspace = true
+agent-credentials.workspace = true
+agent-crypto.workspace = true
+agent-http.workspace = true
+agent-policy.workspace = true
+agent-resources.workspace = true
+anyhow.workspace = true
+jsonwebtoken.workspace = true
+schemars = { workspace = true, optional = true }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+agent-policy = { workspace = true, features = ["testing"] }
+base64.workspace = true
+itertools.workspace = true

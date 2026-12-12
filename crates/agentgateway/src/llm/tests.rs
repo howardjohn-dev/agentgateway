@@ -9,6 +9,41 @@ use super::*;
 use crate::http::RequestBodyExt;
 use crate::http::x_headers::TRACEPARENT;
 
+#[test]
+fn model_info_is_exposed_to_cel() {
+	let catalog = catalog::ModelCatalog::from_json(
+		r#"{"providers":{"openai":{"models":{
+				"provider-model":{
+					"name":"Provider Model",
+					"status":"deprecated",
+					"tags":["frontier"],
+					"limits":{"context":128000},
+					"capabilities":{"toolCall":true},
+					"reasoning":{"budgetTokens":{"max":32000}}
+				}
+			}}}}"#,
+	);
+	let ctx = crate::cel::LLMContext::from_llm_info(
+		catalog::test_llm_info("my-model", Some("provider-model")),
+		Some(&catalog),
+	);
+	let exec = crate::cel::Executor::new_llm_rate_limit_streaming(None, &ctx);
+	for expr in [
+		r#"llm.model.id == "provider-model""#,
+		r#"llm.model.name == "Provider Model""#,
+		r#"llm.model.status == "deprecated""#,
+		r#""frontier" in llm.model.tags"#,
+		"llm.model.limits.context == 128000",
+		"llm.model.capabilities.toolCall",
+		"llm.model.reasoning.budgetTokens.max == 32000",
+	] {
+		assert!(
+			exec.eval_bool(&crate::cel::Expression::new_strict(expr).unwrap()),
+			"{expr}"
+		);
+	}
+}
+
 #[tokio::test]
 async fn retry_replays_input_and_records_each_rendered_llm_attempt() {
 	use crate::http::retry::ReplayBody;
@@ -706,10 +741,16 @@ fn streaming_amend_on_drop_updates_local_rate_limit() {
 		},
 	}));
 
+	let plain = ::http::Request::new(crate::http::Body::empty());
+	let cel = crate::proxy::policy_host::GatewayCel;
+	let (_, charged) = rate_limit
+		.charge_tokens(None, &cel, &plain)
+		.unwrap()
+		.unwrap();
 	let mut amend = AmendOnDrop::new(
 		log,
 		LLMResponsePolicies {
-			local_rate_limit: vec![rate_limit.shared_bucket()],
+			local_rate_limit: vec![charged],
 			..Default::default()
 		},
 		None,
@@ -717,12 +758,8 @@ fn streaming_amend_on_drop_updates_local_rate_limit() {
 	);
 	amend.report_usage();
 
-	let plain = ::http::Request::builder()
-		.body(crate::http::Body::empty())
-		.unwrap();
-	let exec = cel::Executor::new_request(&plain);
-	assert!(rate_limit.charge_tokens(Some(7), &exec).is_err());
-	assert!(rate_limit.charge_tokens(Some(6), &exec).is_ok());
+	assert!(rate_limit.charge_tokens(Some(7), &cel, &plain).is_err());
+	assert!(rate_limit.charge_tokens(Some(6), &cel, &plain).is_ok());
 }
 
 #[test]
@@ -750,10 +787,16 @@ fn streaming_amend_on_drop_uses_cache_inclusive_input_tokens() {
 		},
 	}));
 
+	let plain = ::http::Request::new(crate::http::Body::empty());
+	let cel = crate::proxy::policy_host::GatewayCel;
+	let (_, charged) = rate_limit
+		.charge_tokens(None, &cel, &plain)
+		.unwrap()
+		.unwrap();
 	let mut amend = AmendOnDrop::new(
 		log,
 		LLMResponsePolicies {
-			local_rate_limit: vec![rate_limit.shared_bucket()],
+			local_rate_limit: vec![charged],
 			..Default::default()
 		},
 		None,
@@ -761,12 +804,8 @@ fn streaming_amend_on_drop_uses_cache_inclusive_input_tokens() {
 	);
 	amend.report_usage();
 
-	let plain = ::http::Request::builder()
-		.body(crate::http::Body::empty())
-		.unwrap();
-	let exec = cel::Executor::new_request(&plain);
-	assert!(rate_limit.charge_tokens(Some(7), &exec).is_err());
-	assert!(rate_limit.charge_tokens(Some(6), &exec).is_ok());
+	assert!(rate_limit.charge_tokens(Some(7), &cel, &plain).is_err());
+	assert!(rate_limit.charge_tokens(Some(6), &cel, &plain).is_ok());
 }
 
 fn test_root() -> &'static Path {

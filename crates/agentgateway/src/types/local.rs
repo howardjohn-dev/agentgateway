@@ -675,7 +675,10 @@ impl LocalBackend {
 								backends.push(be);
 							}
 
-							let openapi_schema = schema.load_openapi_schema(resources).await?;
+							let document = schema
+								.load_string(resources, crate::resource_manager::ResourceKind::OpenApi)
+								.await?;
+							let openapi_schema = agent_mcp_openapi::parse_document(&document)?;
 							// A root path is indistinguishable from an absent one in host URIs, so both use the schema.
 							let prefix = match path.as_deref().filter(|p| !p.is_empty() && *p != "/") {
 								Some(p) => validate_openapi_prefix(p)

@@ -938,11 +938,9 @@ impl Gateway {
 			.get_or_create(&transport_labels)
 			.inc();
 
-		let unverified_workload = crate::cel::WorkloadContext::from_stores(
-			&inputs.stores,
-			&inputs.cfg.network,
-			tcp.peer_addr.ip(),
-		);
+		let unverified_workload = inputs
+			.stores
+			.source_workload(&inputs.cfg.network, tcp.peer_addr.ip());
 		let mut src = crate::cel::SourceContext::from_tcp_connection(
 			tcp,
 			tls.and_then(|t| t.src_identity.clone()),
@@ -1197,11 +1195,9 @@ impl Gateway {
 		};
 		let tcp = stream.tcp();
 		let tls = stream.ext::<TLSConnectionInfo>();
-		let unverified_workload = crate::cel::WorkloadContext::from_stores(
-			&inputs.stores,
-			&inputs.cfg.network,
-			tcp.peer_addr.ip(),
-		);
+		let unverified_workload = inputs
+			.stores
+			.source_workload(&inputs.cfg.network, tcp.peer_addr.ip());
 		let mut source = crate::cel::SourceContext::from_tcp_connection(
 			tcp,
 			tls.and_then(|tls| tls.src_identity.clone()),

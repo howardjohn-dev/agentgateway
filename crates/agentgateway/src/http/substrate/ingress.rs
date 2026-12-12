@@ -693,6 +693,8 @@ pub(crate) fn stale_assignment_unavailable() -> Response {
 		.expect("a static status-only response is valid")
 }
 
+impl crate::store::HasExpressions for SubstrateIngress {}
+
 impl RequestPolicyTrait for SubstrateIngress {
 	async fn apply(
 		&self,

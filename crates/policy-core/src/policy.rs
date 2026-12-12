@@ -53,6 +53,7 @@ impl<'a> PolicyContext<'a> {
 }
 
 /// Result of a request policy, optionally carrying state to the response phase.
+#[derive(Debug)]
 pub struct RequestAction<S> {
 	pub response: PolicyResponse,
 	pub response_state: Option<S>,
@@ -128,5 +129,56 @@ pub trait BackendPolicy: Send + Sync + 'static {
 	/// Returns every CEL expression owned by this policy.
 	fn expressions(&self) -> impl Iterator<Item = &Expression> {
 		std::iter::empty()
+	}
+}
+
+pub trait HasExpressions: Send + Sync + 'static {
+	/// Returns a list of expressions that are used in this policy.
+	/// Any expressions used in the policy MUST be included here or they will be ignored.
+	/// Policies that are also response policies MUST include the response-side expressions as well.
+	fn expressions(&self) -> impl Iterator<Item = &Expression> {
+		std::iter::empty()
+	}
+}
+
+impl<T: RequestPolicy> HasExpressions for T {
+	fn expressions(&self) -> impl Iterator<Item = &Expression> {
+		RequestPolicy::expressions(self)
+	}
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum FilterError {
+	#[error("direct response")]
+	DirectResponse(Box<agent_http::SyncResponse>),
+	#[error("invalid URI")]
+	InvalidURI,
+	#[error("invalid URI: {0}")]
+	InvalidHTTPURI(#[from] http::uri::InvalidUri),
+	#[error("invalid header name: {0}")]
+	InvalidHeaderName(#[from] http::header::InvalidHeaderName),
+	#[error("invalid header value: {0}")]
+	InvalidHeaderValue(#[from] http::header::InvalidHeaderValue),
+	#[error("invalid filter configuration: {0}")]
+	InvalidFilterConfiguration(String),
+	#[error("http error: {0}")]
+	Http(#[from] ::http::Error),
+}
+
+impl PolicyError for FilterError {
+	fn status(&self) -> StatusCode {
+		match self {
+			Self::DirectResponse(r) => r.status(),
+			_ => StatusCode::INTERNAL_SERVER_ERROR,
+		}
+	}
+	fn external_message(&self) -> Cow<'static, str> {
+		"filter failed".into()
+	}
+	fn into_response(self) -> Result<Response, Self> {
+		match self {
+			Self::DirectResponse(r) => Ok(r.into_response()),
+			e => Err(e),
+		}
 	}
 }

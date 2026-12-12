@@ -1,0 +1,35 @@
+[package]
+name = "agent-discovery"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+schema = ["dep:schemars"]
+internal_benches = ["dep:divan"]
+
+[dependencies]
+agent-core.workspace = true
+agent-xds.workspace = true
+anyhow.workspace = true
+arc-swap.workspace = true
+atomic_float.workspace = true
+divan = { workspace = true, optional = true }
+futures.workspace = true
+futures-util.workspace = true
+hashbrown.workspace = true
+indexmap.workspace = true
+itertools.workspace = true
+prometheus-client.workspace = true
+rand.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+serde_with = { workspace = true, features = ["std"] }
+tokio.workspace = true
+tracing.workspace = true
+twox-hash.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

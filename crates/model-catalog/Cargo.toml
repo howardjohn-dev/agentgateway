@@ -1,0 +1,35 @@
+[package]
+name = "agent-model-catalog"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+schema = ["dep:schemars", "agent-core/schema"]
+testing = []
+
+[dependencies]
+agent-core.workspace = true
+agent-llm.workspace = true
+agent-policy.workspace = true
+agent-resources.workspace = true
+anyhow.workspace = true
+arc-swap.workspace = true
+cel.workspace = true
+chrono.workspace = true
+fs-err.workspace = true
+prometheus-client.workspace = true
+reqwest = { workspace = true, features = ["json"] }
+rust_decimal.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+vector-map.workspace = true
+
+[dev-dependencies]
+bytes.workspace = true
+tempfile.workspace = true

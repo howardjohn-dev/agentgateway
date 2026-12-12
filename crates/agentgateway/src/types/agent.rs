@@ -3,7 +3,6 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::net::{IpAddr, SocketAddr};
-use std::num::NonZeroU16;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -15,9 +14,9 @@ use once_cell::sync::Lazy;
 use prometheus_client::encoding::EncodeLabelValue;
 use regex::Regex;
 use rustls::ServerConfig;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::pki_types::CertificateDer;
 use rustls::server::danger::ClientCertVerifier;
-use rustls_pki_types::pem::{PemObject, SectionKind};
+use rustls_pki_types::pem::PemObject;
 use secrecy::SecretString;
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
@@ -710,36 +709,8 @@ impl JsonSchema for ServerTLSConfig {
 	}
 }
 
-pub fn parse_cert(cert: &[u8]) -> Result<Vec<CertificateDer<'static>>, anyhow::Error> {
-	let parsed = <(SectionKind, Vec<u8>)>::pem_slice_iter(cert)
-		.filter_map(|section| match section {
-			Ok((SectionKind::Certificate, der)) => Some(Ok(CertificateDer::from(der))),
-			Ok(_) => None,
-			Err(err) => Some(Err(err)),
-		})
-		.collect::<Result<Vec<_>, _>>()?;
-	if parsed.is_empty() {
-		return Err(anyhow!("no certificate"));
-	}
-	Ok(parsed)
-}
+pub use agent_tls::{parse_cert, parse_key};
 
-pub fn parse_key(key: &[u8]) -> Result<PrivateKeyDer<'static>, anyhow::Error> {
-	let mut parsed = None;
-	for section in <(SectionKind, Vec<u8>)>::pem_slice_iter(key) {
-		let (kind, der) = section?;
-		let key = match kind {
-			SectionKind::PrivateKey => PrivateKeyDer::Pkcs8(der.into()),
-			SectionKind::RsaPrivateKey => PrivateKeyDer::Pkcs1(der.into()),
-			SectionKind::EcPrivateKey => PrivateKeyDer::Sec1(der.into()),
-			_ => continue,
-		};
-		if parsed.replace(key).is_some() {
-			return Err(anyhow!("multiple private keys"));
-		}
-	}
-	parsed.ok_or_else(|| anyhow!("no key"))
-}
 #[derive(Debug, Clone, Default, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ListenerProtocol {
@@ -1305,104 +1276,7 @@ impl HeaderValueMatch {
 	}
 }
 
-#[apply(schema!)]
-pub enum PathMatch {
-	Exact(Strng),
-	PathPrefix(Strng),
-	Regex(
-		#[serde(with = "serde_path_regex")]
-		#[cfg_attr(feature = "schema", schemars(with = "String"))]
-		regex::Regex,
-	),
-	Invalid,
-}
-
-const PATH_REGEX_PREFIX: &str = "^(?:";
-const PATH_REGEX_SUFFIX: &str = ")$";
-
-impl PathMatch {
-	/// Compiles a path regex that must match the entire path.
-	pub fn regex(pattern: &str) -> Result<regex::Regex, regex::Error> {
-		// Validate the pattern on its own so it cannot escape the anchoring group.
-		regex::Regex::new(pattern)?;
-		regex::Regex::new(&format!("{PATH_REGEX_PREFIX}{pattern}{PATH_REGEX_SUFFIX}"))
-	}
-
-	/// Returns the user provided pattern of a regex built with [`PathMatch::regex`].
-	pub fn regex_pattern(r: &regex::Regex) -> &str {
-		r.as_str()
-			.strip_prefix(PATH_REGEX_PREFIX)
-			.and_then(|p| p.strip_suffix(PATH_REGEX_SUFFIX))
-			.unwrap_or(r.as_str())
-	}
-}
-
-mod serde_path_regex {
-	use serde::{Deserialize, Deserializer, Serializer};
-
-	use super::PathMatch;
-
-	pub fn serialize<S: Serializer>(r: &regex::Regex, s: S) -> Result<S::Ok, S::Error> {
-		s.serialize_str(PathMatch::regex_pattern(r))
-	}
-
-	pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<regex::Regex, D::Error> {
-		let pattern = String::deserialize(d)?;
-		PathMatch::regex(&pattern).map_err(serde::de::Error::custom)
-	}
-}
-
-#[apply(schema!)]
-#[derive(Eq, PartialEq)]
-pub enum HostRedirect {
-	/// Replace the full authority, including host and optional port.
-	Full(
-		#[serde(serialize_with = "ser_display", deserialize_with = "de_parse")]
-		#[cfg_attr(feature = "schema", schemars(with = "String"))]
-		::http::uri::Authority,
-	),
-	/// Replace only the host and preserve the effective port.
-	Host(
-		#[serde(serialize_with = "ser_display", deserialize_with = "de_parse")]
-		#[cfg_attr(feature = "schema", schemars(with = "String"))]
-		::http::uri::Authority,
-	),
-	/// Replace only the port.
-	Port(NonZeroU16),
-	/// Use the selected backend host when possible.
-	Auto,
-	/// Leave the authority unchanged.
-	None,
-}
-
-#[apply(schema!)]
-#[derive(Eq, PartialEq, Copy)]
-pub enum HostRedirectOverride {
-	/// Use the selected backend host when possible.
-	Auto,
-	/// Leave the authority unchanged.
-	None,
-}
-
-#[apply(schema!)]
-#[derive(Eq, PartialEq)]
-pub enum PathRedirect {
-	/// Replace the full request path.
-	Full(#[serde(deserialize_with = "de_redirect_path")] Strng),
-	/// Replace only the matched path prefix.
-	Prefix(#[serde(deserialize_with = "de_redirect_path")] Strng),
-}
-
-fn de_redirect_path<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Strng, D::Error> {
-	let path = <std::borrow::Cow<'de, str> as serde::Deserialize>::deserialize(d)?;
-	if !path.is_empty() && !path.starts_with('/') {
-		return Err(serde::de::Error::custom(format!(
-			"path {path:?} must start with '/'"
-		)));
-	}
-	::http::uri::PathAndQuery::try_from(path.as_ref()).map_err(serde::de::Error::custom)?;
-	Ok(strng::new(path))
-}
+pub use agent_policy_filters::{HostRedirect, HostRedirectOverride, PathMatch, PathRedirect};
 
 #[apply(schema_ser_schema!)]
 pub enum RouteBackendTarget {
@@ -3159,6 +3033,16 @@ pub enum PolicyTargetRef<'a> {
 	},
 }
 
+impl<'a> From<&'a NamespacedHostname> for PolicyTargetRef<'a> {
+	fn from(service: &'a NamespacedHostname) -> Self {
+		Self::Backend(BackendTargetRef::Service {
+			hostname: &service.hostname,
+			namespace: &service.namespace,
+			port: None,
+		})
+	}
+}
+
 impl<'a> From<&'a PolicyTarget> for PolicyTargetRef<'a> {
 	fn from(value: &'a PolicyTarget) -> Self {
 		match value {
@@ -3340,6 +3224,12 @@ pub struct JwtAuthentication {
 	pub mcp: Option<McpAuthentication>,
 }
 
+impl crate::store::HasExpressions for JwtAuthentication {
+	fn expressions(&self) -> impl Iterator<Item = &crate::cel::Expression> {
+		self.jwt.expressions()
+	}
+}
+
 impl store::RequestPolicyTrait for JwtAuthentication {
 	async fn apply(
 		&self,
@@ -3347,33 +3237,26 @@ impl store::RequestPolicyTrait for JwtAuthentication {
 		log: &mut crate::telemetry::log::RequestLog,
 		req: &mut crate::http::Request,
 	) -> Result<crate::http::PolicyResponse, ProxyError> {
+		let mut authenticate = |req: &mut crate::http::Request| {
+			self
+				.jwt
+				.authenticate(req, &crate::proxy::policy_host::GatewayCel, |sub| {
+					log.jwt_sub = Some(sub.to_string());
+				})
+				.map_err(ProxyError::JwtAuthenticationFailure)
+		};
 		if let Some(auth) = &self.mcp {
 			if !crate::mcp::auth::is_well_known_endpoint(req.uri().path()) {
-				self.jwt.apply(Some(log), req).await.map_err(|e| {
-					crate::mcp::auth::create_auth_required_response(
-						crate::proxy::ProxyError::JwtAuthenticationFailure(e),
-						req,
-						auth,
-					)
-				})?;
+				authenticate(req)
+					.map_err(|e| crate::mcp::auth::create_auth_required_response(e, req, auth))?;
 			}
-
 			if let Some(resp) = crate::mcp::auth::handle_mcp_request(req, auth, client).await? {
 				return Err(ProxyError::direct_response(resp));
 			}
-			return Ok(crate::http::PolicyResponse::default());
+		} else {
+			authenticate(req)?;
 		}
-
-		self
-			.jwt
-			.apply(Some(log), req)
-			.await
-			.map_err(crate::proxy::ProxyError::JwtAuthenticationFailure)?;
 		Ok(crate::http::PolicyResponse::default())
-	}
-
-	fn expressions(&self) -> impl Iterator<Item = &crate::cel::Expression> {
-		self.jwt.expressions()
 	}
 }
 
@@ -3918,91 +3801,6 @@ mod tests {
 
 		let info = opaque_backend.backend_info();
 		assert_eq!(info.backend_name, strng::new("ns/test-opaque"));
-	}
-
-	#[test]
-	fn test_parse_key_ec_p256() {
-		let ec_key = b"-----BEGIN EC PRIVATE KEY-----
-MHcCAQEEIGfhD3tZlZOmw7LfyyERnPCyOnzmqiy1VcwiK36ro1H5oAoGCCqGSM49
-AwEHoUQDQgAEwWSdCtU7tQGYtpNpJXSB5VN4yT1lRXzHh8UOgWWqiYXX1WYHk8vf
-63XQuFFo4YbnXLIPdRxfxk9HzwyPw8jW8Q==
------END EC PRIVATE KEY-----";
-
-		let result = parse_key(ec_key);
-		assert!(result.is_ok());
-
-		let key = result.unwrap();
-		match key {
-			PrivateKeyDer::Sec1(_) => {}, // Expected
-			_ => panic!("Expected SEC1 (EC) private key format"),
-		}
-	}
-
-	#[test]
-	fn test_parse_multiple_keys() {
-		let key = include_bytes!("../../../../examples/mcp-tls/certs/key.pem");
-		let bundle = [key.as_slice(), key.as_slice()].concat();
-		assert_eq!(
-			parse_key(&bundle).unwrap_err().to_string(),
-			"multiple private keys"
-		);
-	}
-
-	#[test]
-	fn test_parse_key_ec_p384() {
-		let ec_key = b"-----BEGIN EC PRIVATE KEY-----
-MIGkAgEBBDDLaVsYgpuTvciGqF9ULn07Kk9k9bxvZxqMFQX3VIccWAMhP3qlKC9O
-xK4lPQIqDnGgBwYFK4EEACKhZANiAASK2hFgrQdhSnKMTHUc0Kf42kwjAIvv0Nds
-z766bcs7vNyDqYpw7Gtr5weUGnl8M9h6BpONpZIS9RECMPTdfsLmYqlX0DGsMR3v
-L/VtP/WipvzV+9ejgYQwt0cOKYYCoSc=
------END EC PRIVATE KEY-----";
-
-		let result = parse_key(ec_key);
-		assert!(result.is_ok());
-
-		let key = result.unwrap();
-		match key {
-			PrivateKeyDer::Sec1(_) => {}, // Expected
-			_ => panic!("Expected SEC1 (EC) private key format"),
-		}
-	}
-
-	#[test]
-	fn test_parse_key_pkcs8() {
-		// Test existing PKCS8 support still works
-		let pkcs8_key = b"-----BEGIN PRIVATE KEY-----
-MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg7oRJ3/tWjzNRdSXj
-k2kj5FhI/GKfGpvAJbDe6A4VlzuhRANCAASTGTFE0FdYwKqcaUEZ3VhqKlpZLjY/
-SGjfUH8wjCgRLFmKGfZSFZFh1xN9M5Bq6v1P6kNqW7nM7oA4VJWqKp5W
------END PRIVATE KEY-----";
-
-		let result = parse_key(pkcs8_key);
-		assert!(result.is_ok());
-
-		let key = result.unwrap();
-		match key {
-			PrivateKeyDer::Pkcs8(_) => {}, // Expected
-			_ => panic!("Expected PKCS8 private key format"),
-		}
-	}
-
-	#[test]
-	fn test_parse_key_invalid() {
-		let invalid_key = b"-----BEGIN INVALID KEY-----
-InvalidKeyData
------END INVALID KEY-----";
-
-		let result = parse_key(invalid_key);
-		assert!(result.is_err());
-		let error_msg = result.unwrap_err().to_string();
-		assert!(error_msg.contains("base64 decode error") || error_msg.contains("no key"));
-	}
-
-	#[test]
-	fn test_parse_key_empty() {
-		let empty_key = b"";
-		let result = parse_key(empty_key);
-		assert!(result.is_err());
 	}
 
 	#[test]

@@ -10,26 +10,132 @@ path = "src/lib.rs"
 
 [features]
 default = ["crypto-aws-lc"]
-# Crypto provider selection. `crypto-aws-lc` (the default) backs all crypto with
-# aws-lc-rs. `fips` is an operating-mode modifier; it currently requires the
-# `crypto-aws-lc` backend and builds it against AWS-LC-FIPS (aws-lc-fips-sys).
-# The concrete AWS-LC-FIPS module is determined by the aws-lc-fips-sys version
-# resolved in Cargo.lock.
-# Note the linked module version is not necessarily CMVP-validated; check the
-# certificate for the exact AWS-LC-FIPS version before making a compliance claim.
-# `crypto-symcrypt` routes TLS/AEAD/hash/RNG through SymCrypt and falls back to
-# aws-lc-rs for JWT, certificate issuance, and SQLx (no SymCrypt hook there).
-crypto-aws-lc = ["dep:aws-lc-rs", "rustls/aws_lc_rs", "tokio-rustls/aws_lc_rs", "jsonwebtoken/aws_lc_rs"]
-fips = ["aws-lc-rs?/fips", "rustls/fips", "tokio-rustls/fips"]
-crypto-symcrypt = ["dep:symcrypt", "dep:rustls-symcrypt", "dep:aws-lc-rs", "jsonwebtoken/aws_lc_rs"]
-schema = ["schemars", "agent-core/schema", "agent-llm/schema", "agent-policy/schema", "agent-policy-cors/schema"]
-test-helpers = ["dep:wiremock"]
-internal_benches = ["divan", "test-helpers"]
+crypto-aws-lc = [
+    "dep:aws-lc-rs",
+    "agent-backend-tls/crypto-aws-lc",
+    "agent-cel-runtime/crypto-aws-lc",
+    "agent-credentials/crypto-aws-lc",
+    "agent-crypto/crypto-aws-lc",
+    "agent-policy-api-key/crypto-aws-lc",
+    "agent-policy-authorization/crypto-aws-lc",
+    "agent-policy-basic-auth/crypto-aws-lc",
+    "agent-policy-jwt/crypto-aws-lc",
+    "agent-policy-retry/crypto-aws-lc",
+    "agent-policy-session/crypto-aws-lc",
+    "agent-policy-transformation/crypto-aws-lc",
+    "agent-session/crypto-aws-lc",
+    "agent-spiffe/crypto-aws-lc",
+    "agent-tls/crypto-aws-lc",
+    "tokio-rustls/aws_lc_rs",
+]
+crypto-symcrypt = [
+    "dep:aws-lc-rs",
+    "agent-backend-tls/crypto-symcrypt",
+    "agent-cel-runtime/crypto-symcrypt",
+    "agent-credentials/crypto-symcrypt",
+    "agent-crypto/crypto-symcrypt",
+    "agent-policy-api-key/crypto-symcrypt",
+    "agent-policy-authorization/crypto-symcrypt",
+    "agent-policy-basic-auth/crypto-symcrypt",
+    "agent-policy-jwt/crypto-symcrypt",
+    "agent-policy-retry/crypto-symcrypt",
+    "agent-policy-session/crypto-symcrypt",
+    "agent-policy-transformation/crypto-symcrypt",
+    "agent-session/crypto-symcrypt",
+    "agent-spiffe/crypto-symcrypt",
+    "agent-tls/crypto-symcrypt",
+]
+fips = [
+    "agent-backend-tls/fips",
+    "agent-cel-runtime/fips",
+    "agent-credentials/fips",
+    "agent-crypto/fips",
+    "agent-policy-api-key/fips",
+    "agent-policy-authorization/fips",
+    "agent-policy-basic-auth/fips",
+    "agent-policy-jwt/fips",
+    "agent-policy-retry/fips",
+    "agent-policy-session/fips",
+    "agent-policy-transformation/fips",
+    "agent-session/fips",
+    "agent-spiffe/fips",
+    "agent-tls/fips",
+    "tokio-rustls/fips",
+]
+schema = [
+    "agent-backend-tls/schema",
+    "agent-cel-runtime/schema",
+    "agent-core/schema",
+    "agent-credentials/schema",
+    "agent-crypto/schema",
+    "agent-database/schema",
+    "agent-discovery/schema",
+    "agent-llm/schema",
+    "agent-model-catalog/schema",
+    "agent-policy-api-key/schema",
+    "agent-policy-authorization/schema",
+    "agent-policy-basic-auth/schema",
+    "agent-policy-buffer/schema",
+    "agent-policy-compression/schema",
+    "agent-policy-concurrency-limit/schema",
+    "agent-policy-cors/schema",
+    "agent-policy-csrf/schema",
+    "agent-policy-delay/schema",
+    "agent-policy-filters/schema",
+    "agent-policy-health/schema",
+    "agent-policy-jwt/schema",
+    "agent-policy-local-rate-limit/schema",
+    "agent-policy-retry/schema",
+    "agent-policy-session/schema",
+    "agent-policy-timeout/schema",
+    "agent-policy-transformation/schema",
+    "agent-policy/schema",
+    "agent-resources/schema",
+    "agent-session/schema",
+    "agent-tls/schema",
+    "schemars",
+]
+test-helpers = ["dep:wiremock", "agent-cel-runtime/test-helpers"]
+internal_benches = [
+    "agent-discovery/internal_benches",
+    "agent-policy-authorization/internal_benches",
+    "divan",
+    "test-helpers",
+]
 assert_size_runtime = ["agent-core/assert_size_runtime"]
 
 [dependencies]
+agent-backend-tls.workspace = true
+agent-spiffe.workspace = true
+agent-policy-session.workspace = true
+agent-policy-filters.workspace = true
+agent-policy-retry.workspace = true
+agent-policy-authorization.workspace = true
+agent-policy-transformation.workspace = true
+agent-cel-runtime.workspace = true
+agent-cache.workspace = true
+agent-session.workspace = true
+agent-policy-health.workspace = true
+agent-model-catalog.workspace = true
+agent-log-store.workspace = true
+agent-policy-jwt.workspace = true
+agent-policy-api-key.workspace = true
+agent-database.workspace = true
+agent-policy-basic-auth.workspace = true
+agent-credentials.workspace = true
+agent-resources.workspace = true
+agent-policy-local-rate-limit.workspace = true
+agent-policy-concurrency-limit.workspace = true
+agent-policy-compression.workspace = true
+agent-policy-buffer.workspace = true
+agent-policy-timeout.workspace = true
+agent-policy-delay.workspace = true
+agent-policy-csrf.workspace = true
+agent-tls.workspace = true
+agent-crypto.workspace = true
 agent-core.workspace = true
 agent-celx.workspace = true
+agent-discovery.workspace = true
 agent-hbone.workspace = true
 agent-http.workspace = true
 agent-llm.workspace = true
@@ -40,10 +146,8 @@ agent-xds.workspace = true
 agent-pool.workspace = true
 anyhow.workspace = true
 arc-swap.workspace = true
-async-compression.workspace = true
 async-openai.workspace = true
 async-trait.workspace = true
-atomic_float.workspace = true
 aws-config.workspace = true
 aws-credential-types.workspace = true
 aws-sigv4.workspace = true
@@ -51,8 +155,6 @@ aws-smithy-runtime-api.workspace = true
 aws-smithy-types = { workspace = true, features = ["http-body-1-x"] }
 aws-types.workspace = true
 aws-lc-rs = { workspace = true, optional = true }
-symcrypt = { workspace = true, optional = true }
-rustls-symcrypt = { workspace = true, optional = true }
 axum-core.workspace = true
 axum-extra.workspace = true
 axum.workspace = true
@@ -63,10 +165,8 @@ bytes.workspace = true
 cookie.workspace = true
 cel.workspace = true
 chrono.workspace = true
-clocksource.workspace = true
 core_affinity.workspace = true
 crossbeam.workspace = true
-dashmap.workspace = true
 divan = { workspace = true, optional = true }
 frozen-collections.workspace = true
 fs-err = { workspace = true }
@@ -77,14 +177,11 @@ google-cloud-auth.workspace = true
 hashbrown.workspace = true
 headers.workspace = true
 heck.workspace = true
-hex.workspace = true
 hickory-resolver.workspace = true
-htpasswd-verify-fork.workspace = true
 http-body-util.workspace = true
 http-body.workspace = true
 http-serde.workspace = true
 http.workspace = true
-httpdate.workspace = true
 hyper-util.workspace = true
 hyper.workspace = true
 indexmap = { workspace = true }
@@ -92,15 +189,12 @@ ipnet.workspace = true
 itertools.workspace = true
 jsonwebtoken.workspace = true
 mediatype = "0.23.0"
-notify-debouncer-full.workspace = true
-notify.workspace = true
 num_cpus.workspace = true
 once_cell.workspace = true
 multer.workspace = true
 opentelemetry-proto.workspace = true
 opentelemetry.workspace = true
 opentelemetry_sdk.workspace = true
-parking_lot.workspace = true
 pem.workspace = true
 percent-encoding.workspace = true
 phonenumber.workspace = true
@@ -125,7 +219,6 @@ rmcp = { workspace = true, features = [
     "transport-child-process",
 ] }
 rust_decimal.workspace = true
-rustls-native-certs.workspace = true
 rustls-pki-types.workspace = true
 rustls.workspace = true
 schemars = { workspace = true, optional = true }
@@ -140,9 +233,6 @@ shellexpand.workspace = true
 socket2.workspace = true
 spiffe.workspace = true
 sse-stream.workspace = true
-subtle.workspace = true
-sqlx.workspace = true
-sqlx-macros.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
@@ -153,7 +243,6 @@ tonic-types.workspace = true
 tower-serve-static.workspace = true
 tower.workspace = true
 tracing.workspace = true
-twox-hash.workspace = true
 typespec_client_core.workspace = true
 url.workspace = true
 uuid.workspace = true
@@ -162,8 +251,6 @@ x509-parser.workspace = true
 zstd.workspace = true
 reqwest.workspace = true
 websocket-sans-io.workspace = true
-vector-map.workspace = true
-flagset.workspace = true
 wiremock = { workspace = true, optional = true }
 
 # Windows only dependencies
@@ -172,8 +259,9 @@ which.workspace = true
 
 [dev-dependencies]
 agent-mcp-test = { path = "../mcp-test" }
-# Enable the SPIFFE Workload API bindings for tests only (fake agent for SPIFFE dataplane tests).
-protos = { workspace = true, features = ["spiffe-test-server"] }
+agent-model-catalog = { workspace = true, features = ["testing"] }
+agent-policy-jwt = { workspace = true, features = ["testing"] }
+agent-spiffe-test.workspace = true
 assert_matches.workspace = true
 divan.workspace = true
 insta.workspace = true

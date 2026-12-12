@@ -4,11 +4,7 @@ use serde_json::Value;
 use crate::http::Response;
 use crate::*;
 
-/// Parsed JSON corresponding to the current body bytes.
-#[derive(Clone)]
-pub(crate) struct ParsedJson(pub Value);
-
-impl agent_http::BodyExtension for ParsedJson {}
+pub(crate) use agent_http::ParsedJson;
 
 pub fn traverse<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
 	if path.is_empty() {

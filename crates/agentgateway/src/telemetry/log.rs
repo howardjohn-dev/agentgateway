@@ -1658,7 +1658,10 @@ impl Drop for DropOnLog {
 			}
 			if let Some(llm_response) = llm_response.as_ref() {
 				for budgets in std::mem::take(&mut log.budgets) {
-					budgets.settle(llm_response);
+					budgets.settle(
+						llm_response.cost.as_ref().map(|cost| cost.total()),
+						llm_response.total_tokens,
+					);
 				}
 			}
 

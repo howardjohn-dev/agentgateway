@@ -1,0 +1,34 @@
+[package]
+name = "agent-tls"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agent-crypto/crypto-aws-lc"]
+crypto-symcrypt = ["agent-crypto/crypto-symcrypt"]
+fips = ["agent-crypto/fips"]
+schema = ["dep:schemars", "agent-core/schema"]
+
+[dependencies]
+agent-core.workspace = true
+agent-crypto.workspace = true
+agent-discovery.workspace = true
+anyhow.workspace = true
+cel.workspace = true
+pem.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+vector-map.workspace = true
+x509-parser.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+serde_json.workspace = true

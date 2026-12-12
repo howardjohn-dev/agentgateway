@@ -220,8 +220,9 @@ impl Session {
 			start: std::time::Instant::now(),
 			raw_peer_addr: None,
 		};
-		let workload =
-			cel::WorkloadContext::from_stores(&pi.stores, &pi.cfg.network, tcp_info.peer_addr.ip());
+		let workload = pi
+			.stores
+			.source_workload(&pi.cfg.network, tcp_info.peer_addr.ip());
 		let source = cel::SourceContext::from_tcp_connection(&tcp_info, None, workload);
 		let mut log: DropOnLog = RequestLog::new(
 			log::CelLogging::new(pi.cfg.logging.clone(), pi.cfg.metrics.clone()),

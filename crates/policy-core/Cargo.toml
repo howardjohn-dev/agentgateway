@@ -9,9 +9,11 @@ publish = { workspace = true }
 path = "src/lib.rs"
 
 [dependencies]
-agent-core.workspace = true
 agent-celx.workspace = true
+agent-core.workspace = true
 agent-http.workspace = true
+anyhow.workspace = true
+bytes.workspace = true
 cel.workspace = true
 flagset.workspace = true
 http.workspace = true

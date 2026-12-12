@@ -1,26 +1,36 @@
 pub mod filters;
-pub mod health;
-pub mod timeout;
+pub use agent_policy_health as health;
+pub use agent_policy_timeout as timeout;
 
-pub mod budget;
-pub mod buffer;
-pub mod bufferbody;
-pub mod concurrencylimit;
-pub mod delay;
-pub mod jwt;
-pub mod localratelimit;
+pub use agent_http::bufferbody;
+pub use agent_policy_api_key::budget;
+pub use agent_policy_buffer as buffer;
+pub use agent_policy_concurrency_limit as concurrencylimit;
+#[cfg(test)]
+mod concurrencylimit_tests;
+pub use agent_policy_delay as delay;
+pub use agent_policy_jwt as jwt;
+#[cfg(test)]
+mod jwt_tests;
+pub use agent_policy_local_rate_limit as localratelimit;
+#[cfg(test)]
+mod localratelimit_tests;
 pub mod retry;
 pub mod route;
 
-pub mod apikey;
+pub use agent_policy_api_key as apikey;
+#[cfg(test)]
+mod apikey_tests;
 pub mod auth;
 pub mod authorization;
-pub mod backendtls;
-pub mod basicauth;
-pub mod compression;
-pub mod csrf;
+pub use agent_backend_tls as backendtls;
+pub use agent_policy_basic_auth as basicauth;
+#[cfg(test)]
+mod basicauth_tests;
+pub use agent_policy_compression as compression;
+pub use agent_policy_csrf as csrf;
 pub mod envoy_proto_common;
-pub mod expiring_cache;
+pub use agent_cache as expiring_cache;
 pub mod ext_authz;
 pub mod ext_proc;
 #[cfg(any(test, feature = "internal_benches"))]
@@ -28,19 +38,21 @@ pub mod ext_proc;
 mod normalize_tests;
 pub(crate) mod oauth;
 pub mod oidc;
-pub mod outlierdetection;
+pub use agent_policy_health::outlierdetection;
 pub mod remoteratelimit;
-pub mod session;
-pub mod sessionaffinity;
-pub mod sessionpersistence;
+pub use agent_policy_session as session;
+pub use agent_policy_session::affinity as sessionaffinity;
+pub use agent_session as sessionpersistence;
 pub mod substrate;
 pub mod tests_common;
-pub mod transformation_cel;
+pub use agent_policy_transformation as transformation_cel;
 
 pub use agent_http::{
 	Body, BodyContent, BodyInspection, BufferLimit, Error, PolicyResponse, RawBody, RecordedBody,
 	RecordedBodyHandle, Request, RequestBodyExt, Response, ResponseBodyExt, SyncResponse,
-	buffer_limit, merge_in_headers, read_body_with_limit, response_buffer_limit, x_headers,
+	buffer_limit, iter_request_cookies, merge_in_headers, modify_query_parameters, query_parameter,
+	read_body_with_limit, read_request_cookie, response_buffer_limit,
+	strip_request_cookies_by_prefix, x_headers,
 };
 pub use agent_policy_cors as cors;
 
@@ -55,205 +67,24 @@ pub(crate) fn mark_sensitive_headers(req: &mut Request, configured: &[HeaderName
 	}
 }
 
-pub(crate) fn iter_request_cookies<'a>(
-	req: &'a Request,
-) -> impl Iterator<Item = cookie::Cookie<'a>> + 'a {
-	req
-		.headers()
-		.get_all(header::COOKIE)
-		.into_iter()
-		.filter_map(|value| value.to_str().ok())
-		.flat_map(move |header_value| {
-			cookie::Cookie::split_parse(Cow::Borrowed(header_value)).filter_map(Result::ok)
-		})
-}
-
-pub(crate) fn read_request_cookie<'a>(req: &'a Request, name: &str) -> Option<Cow<'a, str>> {
-	for cookie in iter_request_cookies(req) {
-		if cookie.name() == name {
-			return Some(Cow::Owned(cookie.value().to_owned()));
-		}
-	}
-	None
-}
-
-pub(crate) fn strip_request_cookies_by_prefix(req: &mut Request, prefix: &str) {
-	if !req
-		.headers()
-		.get_all(header::COOKIE)
-		.iter()
-		.any(|v| v.to_str().map_or(true, |v| v.contains(prefix)))
-	{
-		return;
-	}
-	let preserved: Vec<String> = iter_request_cookies(req)
-		.filter(|cookie| !cookie.name().starts_with(prefix))
-		.map(|cookie| cookie.to_string())
-		.collect();
-
-	req.headers_mut().remove(header::COOKIE);
-	if !preserved.is_empty() {
-		let hv =
-			HeaderValue::from_str(&preserved.join("; ")).expect("re-joined cookie header is valid");
-		req.headers_mut().insert(header::COOKIE, hv);
-	}
-}
-
-pub fn version_str(v: &http::Version) -> &'static str {
-	match *v {
-		http::Version::HTTP_09 => "HTTP/0.9",
-		http::Version::HTTP_10 => "HTTP/1.0",
-		http::Version::HTTP_11 => "HTTP/1.1",
-		http::Version::HTTP_2 => "HTTP/2",
-		http::Version::HTTP_3 => "HTTP/3",
-		_ => "unknown",
-	}
-}
-
-/// A mutable handle that can represent either a request or a response
-#[derive(Debug)]
-pub enum RequestOrResponse<'a> {
-	Request(&'a mut Request),
-	Response(&'a mut Response),
-}
-
-impl<'a> From<&'a mut Request> for RequestOrResponse<'a> {
-	fn from(req: &'a mut Request) -> Self {
-		RequestOrResponse::Request(req)
-	}
-}
-
-impl<'a> From<&'a mut Response> for RequestOrResponse<'a> {
-	fn from(req: &'a mut Response) -> RequestOrResponse<'a> {
-		RequestOrResponse::Response(req)
-	}
-}
-
-impl RequestOrResponse<'_> {
-	pub fn replace_body_bytes(&mut self, bytes: Bytes) {
-		match self {
-			Self::Request(req) => req.replace_body_bytes(bytes),
-			Self::Response(resp) => resp.replace_body_bytes(bytes),
-		}
-	}
-
-	pub fn headers(&mut self) -> &mut http::HeaderMap {
-		match self {
-			RequestOrResponse::Request(r) => r.headers_mut(),
-			RequestOrResponse::Response(r) => r.headers_mut(),
-		}
-	}
-	pub fn body(&mut self) -> &mut Body {
-		match self {
-			RequestOrResponse::Request(r) => r.body_mut(),
-			RequestOrResponse::Response(r) => r.body_mut(),
-		}
-	}
-
-	pub fn apply_header(
-		&mut self,
-		k: &HeaderOrPseudo,
-		v: Option<HeaderOrPseudoValue>,
-		action: HeaderMutationAction,
-	) {
-		match (k, v) {
-			(HeaderOrPseudo::Header(k), Some(HeaderOrPseudoValue::Header(v))) => {
-				// Normalize modification of host header to authority header.
-				if k == header::HOST && matches!(self, RequestOrResponse::Request(_)) {
-					let Some(value) = HeaderOrPseudoValue::from_raw(&HeaderOrPseudo::Authority, v.as_bytes())
-					else {
-						return;
-					};
-					self.headers().remove(header::HOST);
-					self.apply_header(&HeaderOrPseudo::Authority, Some(value), action);
-					return;
-				}
-
-				let exists = self.headers().contains_key(k);
-				if !action.should_apply(exists) {
-					return;
-				}
-				if action.should_append() {
-					self.headers().append(k.clone(), v);
-				} else {
-					self.headers().insert(k.clone(), v);
-				}
-			},
-			(HeaderOrPseudo::Header(k), None) => {
-				// Need to sanitize it, so a failed execution cannot mean the user can set arbitrary headers.
-				self.headers().remove(k);
-			},
-			(_, Some(HeaderOrPseudoValue::Method(v))) => {
-				if let RequestOrResponse::Request(r) = self {
-					*r.method_mut() = v;
-				}
-			},
-			(_, Some(HeaderOrPseudoValue::Scheme(v))) => {
-				if let RequestOrResponse::Request(r) = self {
-					let _ = modify_req_uri(r, |uri| {
-						uri.scheme = Some(v);
-						Ok(())
-					});
-				}
-			},
-			(_, Some(HeaderOrPseudoValue::Authority(v))) => {
-				if let RequestOrResponse::Request(r) = self {
-					let _ = modify_req_uri(r, |uri| {
-						uri.authority = Some(v);
-						// http::Uri::from_parts requires scheme+authority+path together,
-						// or authority alone with neither scheme nor path (the CONNECT
-						// request-target shape). Only synthesize a scheme when a path is
-						// also present -- i.e. when we're promoting an origin-form URI to
-						// absolute-form. Unconditionally adding a scheme here used to make
-						// Uri::from_parts reject any CONNECT (schemeless, pathless)
-						// request's authority mutation with PathAndQueryMissing, silently
-						// discarded by the `let _ =` above, so the mutation was a no-op.
-						if uri.scheme.is_none() && uri.path_and_query.is_some() {
-							// When authority is set, scheme must also be set
-							// TODO: do the same for HeaderOrPseudo::Scheme
-							uri.scheme = Some(Scheme::HTTP);
-						}
-						Ok(())
-					});
-				}
-			},
-			(_, Some(HeaderOrPseudoValue::Path(v))) => {
-				if let RequestOrResponse::Request(r) = self {
-					let _ = modify_req_uri(r, |uri| {
-						uri.path_and_query = Some(v);
-						Ok(())
-					});
-				}
-			},
-			(_, Some(HeaderOrPseudoValue::Status(v))) => {
-				if let RequestOrResponse::Response(r) = self {
-					*r.status_mut() = v;
-				}
-			},
-			(_, None) => {
-				// Invalid, do nothing
-			},
-			(_, _) => {
-				unreachable!("invalid k/v pair")
-			},
-		}
-	}
-}
+pub use agent_http::version_str;
 
 use std::borrow::Cow;
 use std::fmt::{Debug, Formatter};
-use std::str::FromStr;
 
 pub use ::http::uri::{Authority, Scheme};
 pub use ::http::{
 	HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header, status, uri,
 };
+pub use agent_http::{modify_req, modify_req_uri};
+pub use agent_policy::headers::{
+	HeaderMutationAction, HeaderOrPseudo, HeaderOrPseudoValue, RequestOrResponse,
+	get_pseudo_header_value, get_pseudo_or_header_value, get_request_pseudo_headers,
+};
+#[cfg(test)]
 use bytes::Bytes;
-use cel::Value;
-use http::uri::PathAndQuery;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tower_serve_static::private::mime;
-use url::{Url, form_urlencoded};
+use url::Url;
 
 use crate::cel::{BackendContext, DestinationContext, LLMContext, RequestTime, SourceContext};
 use crate::client::PoolKey;
@@ -261,216 +92,6 @@ use crate::proxy::ProxyError;
 use crate::transport::stream::TCPConnectionInfo;
 use crate::types::agent::{HeaderValueMatch, PathMatch};
 use crate::types::frontend::PathNormalization;
-
-/// Represents either an HTTP header or an HTTP/2 pseudo-header
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum HeaderOrPseudo {
-	Header(HeaderName),
-	Method,
-	Scheme,
-	Authority,
-	Path,
-	Status,
-}
-
-/// Represents a value for an HTTP header or an HTTP/2 pseudo-header
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum HeaderOrPseudoValue {
-	Header(HeaderValue),
-	Method(Method),
-	Scheme(Scheme),
-	Authority(Authority),
-	Path(PathAndQuery),
-	Status(StatusCode),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum HeaderMutationAction {
-	AppendIfExistsOrAdd,
-	AddIfAbsent,
-	OverwriteIfExistsOrAdd,
-	OverwriteIfExists,
-}
-
-impl HeaderMutationAction {
-	pub fn should_apply(self, exists: bool) -> bool {
-		match self {
-			HeaderMutationAction::AppendIfExistsOrAdd | HeaderMutationAction::OverwriteIfExistsOrAdd => {
-				true
-			},
-			HeaderMutationAction::AddIfAbsent => !exists,
-			HeaderMutationAction::OverwriteIfExists => exists,
-		}
-	}
-
-	pub fn should_append(self) -> bool {
-		matches!(self, HeaderMutationAction::AppendIfExistsOrAdd)
-	}
-}
-
-impl HeaderOrPseudoValue {
-	pub fn from_raw(k: &HeaderOrPseudo, raw: &[u8]) -> Option<HeaderOrPseudoValue> {
-		match k {
-			HeaderOrPseudo::Header(_) => HeaderValue::from_bytes(raw)
-				.ok()
-				.map(HeaderOrPseudoValue::Header),
-			HeaderOrPseudo::Status => std::str::from_utf8(raw)
-				.ok()
-				.and_then(|s| s.parse::<u16>().ok())
-				.and_then(|s| StatusCode::from_u16(s).ok())
-				.map(HeaderOrPseudoValue::Status),
-			HeaderOrPseudo::Method => ::http::Method::from_bytes(raw)
-				.ok()
-				.map(HeaderOrPseudoValue::Method),
-			HeaderOrPseudo::Scheme => ::http::uri::Scheme::try_from(raw)
-				.ok()
-				.map(HeaderOrPseudoValue::Scheme),
-			HeaderOrPseudo::Authority => ::http::uri::Authority::try_from(raw)
-				.ok()
-				.map(HeaderOrPseudoValue::Authority),
-			HeaderOrPseudo::Path => ::http::uri::PathAndQuery::try_from(raw)
-				.ok()
-				.map(HeaderOrPseudoValue::Path),
-		}
-	}
-
-	pub fn from_cel_result(k: &HeaderOrPseudo, res: Option<Value>) -> Option<HeaderOrPseudoValue> {
-		match (res?.always_materialize_owned(), k) {
-			(v, HeaderOrPseudo::Header(_)) => v
-				.as_bytes_pre_materialized()
-				.ok()
-				.and_then(|b| HeaderValue::from_bytes(b).ok())
-				.map(HeaderOrPseudoValue::Header),
-			(v, HeaderOrPseudo::Status) => v
-				.as_unsigned()
-				.ok()
-				.and_then(|v| u16::try_from(v).ok())
-				.and_then(|v| StatusCode::from_u16(v).ok())
-				.map(HeaderOrPseudoValue::Status),
-			(v, HeaderOrPseudo::Method) => v
-				.as_bytes_pre_materialized()
-				.ok()
-				.and_then(|b| ::http::Method::from_bytes(b).ok())
-				.map(HeaderOrPseudoValue::Method),
-			(v, HeaderOrPseudo::Scheme) => v
-				.as_bytes_pre_materialized()
-				.ok()
-				.and_then(|b| ::http::uri::Scheme::try_from(b).ok())
-				.map(HeaderOrPseudoValue::Scheme),
-			(v, HeaderOrPseudo::Authority) => v
-				.as_bytes_pre_materialized()
-				.ok()
-				.and_then(|b| ::http::uri::Authority::try_from(b).ok())
-				.map(HeaderOrPseudoValue::Authority),
-			(v, HeaderOrPseudo::Path) => v
-				.as_bytes_pre_materialized()
-				.ok()
-				.and_then(|b| ::http::uri::PathAndQuery::try_from(b).ok())
-				.map(HeaderOrPseudoValue::Path),
-		}
-	}
-}
-
-impl TryFrom<&str> for HeaderOrPseudo {
-	type Error = ::http::header::InvalidHeaderName;
-
-	fn try_from(value: &str) -> Result<Self, Self::Error> {
-		match value {
-			":method" => Ok(HeaderOrPseudo::Method),
-			":scheme" => Ok(HeaderOrPseudo::Scheme),
-			":authority" => Ok(HeaderOrPseudo::Authority),
-			":path" => Ok(HeaderOrPseudo::Path),
-			":status" => Ok(HeaderOrPseudo::Status),
-			_ => HeaderName::try_from(value).map(HeaderOrPseudo::Header),
-		}
-	}
-}
-
-impl Serialize for HeaderOrPseudo {
-	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-	where
-		S: Serializer,
-	{
-		match self {
-			HeaderOrPseudo::Header(h) => h.as_str().serialize(serializer),
-			HeaderOrPseudo::Method => ":method".serialize(serializer),
-			HeaderOrPseudo::Scheme => ":scheme".serialize(serializer),
-			HeaderOrPseudo::Authority => ":authority".serialize(serializer),
-			HeaderOrPseudo::Path => ":path".serialize(serializer),
-			HeaderOrPseudo::Status => ":status".serialize(serializer),
-		}
-	}
-}
-
-impl<'de> Deserialize<'de> for HeaderOrPseudo {
-	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-	where
-		D: Deserializer<'de>,
-	{
-		let s = String::deserialize(deserializer)?;
-
-		match s.as_str() {
-			":method" => Ok(HeaderOrPseudo::Method),
-			":scheme" => Ok(HeaderOrPseudo::Scheme),
-			":authority" => Ok(HeaderOrPseudo::Authority),
-			":path" => Ok(HeaderOrPseudo::Path),
-			":status" => Ok(HeaderOrPseudo::Status),
-			_ => Ok(HeaderOrPseudo::Header(
-				HeaderName::from_str(&s).map_err(serde::de::Error::custom)?,
-			)),
-		}
-	}
-}
-
-#[cfg(feature = "schema")]
-impl schemars::JsonSchema for HeaderOrPseudo {
-	fn schema_name() -> std::borrow::Cow<'static, str> {
-		"HeaderOrPseudo".into()
-	}
-
-	fn json_schema(_gen: &mut schemars::SchemaGenerator) -> schemars::Schema {
-		schemars::json_schema!({ "type": "string" })
-	}
-}
-
-impl std::fmt::Display for HeaderOrPseudo {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		match self {
-			HeaderOrPseudo::Header(h) => write!(f, "{}", h.as_str()),
-			HeaderOrPseudo::Method => write!(f, ":method"),
-			HeaderOrPseudo::Scheme => write!(f, ":scheme"),
-			HeaderOrPseudo::Authority => write!(f, ":authority"),
-			HeaderOrPseudo::Path => write!(f, ":path"),
-			HeaderOrPseudo::Status => write!(f, ":status"),
-		}
-	}
-}
-
-/// Extract the value for a pseudo header or header from the request.
-/// Repeated header fields are combined into one value, separated by ", " ("; " for cookie).
-pub fn get_pseudo_or_header_value<'a>(
-	pseudo: &HeaderOrPseudo,
-	req: &'a Request,
-) -> Option<Cow<'a, HeaderValue>> {
-	match pseudo {
-		HeaderOrPseudo::Header(name) => {
-			let mut values = req.headers().get_all(name).iter().peekable();
-			let first = values.next()?;
-			if values.peek().is_none() {
-				return Some(Cow::Borrowed(first));
-			}
-			let separator: &[u8] = if name == header::COOKIE { b"; " } else { b", " };
-			let mut joined = first.as_bytes().to_vec();
-			for v in values {
-				joined.extend_from_slice(separator);
-				joined.extend_from_slice(v.as_bytes());
-			}
-			HeaderValue::from_bytes(&joined).ok().map(Cow::Owned)
-		},
-		_ => get_pseudo_header_value(pseudo, req)
-			.and_then(|v| HeaderValue::try_from(&v).ok().map(Cow::Owned)),
-	}
-}
 
 /// Match repeated header fields independently without splitting commas within a field value.
 pub(crate) fn request_header_matches(
@@ -486,70 +107,6 @@ pub(crate) fn request_header_matches(
 			.any(|have| value.matches(have)),
 		_ => get_pseudo_or_header_value(name, req).is_some_and(|have| value.matches(have.as_ref())),
 	}
-}
-
-/// Extract the value for a pseudo header from the request
-pub fn get_pseudo_header_value<B>(
-	pseudo: &HeaderOrPseudo,
-	req: &::http::Request<B>,
-) -> Option<String> {
-	match pseudo {
-		HeaderOrPseudo::Method => Some(req.method().to_string()),
-		HeaderOrPseudo::Scheme => req.uri().scheme().map(|s| s.to_string()),
-		HeaderOrPseudo::Authority => req.uri().authority().map(|a| a.to_string()).or_else(|| {
-			req
-				.headers()
-				.get("host")
-				.and_then(|h| h.to_str().ok().map(|s| s.to_string()))
-		}),
-		HeaderOrPseudo::Path => req
-			.uri()
-			.path_and_query()
-			.map(|pq| pq.to_string())
-			.or_else(|| Some(req.uri().path().to_string())),
-		HeaderOrPseudo::Status => None,    // no status for requests
-		HeaderOrPseudo::Header(_) => None, // skip regular headers
-	}
-}
-
-/// Return all present request pseudo headers without introducing defaults
-pub fn get_request_pseudo_headers<B>(req: &::http::Request<B>) -> Vec<(HeaderOrPseudo, String)> {
-	let mut out = Vec::with_capacity(4);
-	if let Some(v) = get_pseudo_header_value(&HeaderOrPseudo::Method, req) {
-		out.push((HeaderOrPseudo::Method, v));
-	}
-	if let Some(v) = get_pseudo_header_value(&HeaderOrPseudo::Scheme, req) {
-		out.push((HeaderOrPseudo::Scheme, v));
-	}
-	if let Some(v) = get_pseudo_header_value(&HeaderOrPseudo::Authority, req) {
-		out.push((HeaderOrPseudo::Authority, v));
-	}
-	if let Some(v) = get_pseudo_header_value(&HeaderOrPseudo::Path, req) {
-		out.push((HeaderOrPseudo::Path, v));
-	}
-	out
-}
-
-pub fn modify_req(
-	req: &mut Request,
-	f: impl FnOnce(&mut ::http::request::Parts) -> anyhow::Result<()>,
-) -> anyhow::Result<()> {
-	let nreq = std::mem::take(req);
-	let (mut head, body) = nreq.into_parts();
-	f(&mut head)?;
-	*req = Request::from_parts(head, body);
-	Ok(())
-}
-
-pub fn modify_req_uri(
-	req: &mut Request,
-	f: impl FnOnce(&mut uri::Parts) -> anyhow::Result<()>,
-) -> anyhow::Result<()> {
-	let mut parts = req.uri().clone().into_parts();
-	f(&mut parts)?;
-	let uri = Uri::from_parts(parts)?;
-	*req.uri_mut() = uri;
-	Ok(())
 }
 
 pub fn normalize_path_for_proxy(
@@ -575,15 +132,7 @@ pub fn normalize_path_for_proxy(
 	modify_req_uri(req, |uri| set_path_keep_query(uri, path)).map_err(ProxyError::Processing)
 }
 
-/// Replaces the path of `uri`, keeping its query.
-pub fn set_path_keep_query(uri: &mut uri::Parts, mut path: String) -> anyhow::Result<()> {
-	if let Some(query) = uri.path_and_query.as_ref().and_then(|pq| pq.query()) {
-		path.push('?');
-		path.push_str(query);
-	}
-	uri.path_and_query = Some(PathAndQuery::from_maybe_shared(path)?);
-	Ok(())
-}
+pub use agent_http::set_path_keep_query;
 
 /// Applies the configured rules in a fixed order, see [`PathNormalization`]
 fn normalize_path(path: &str, normalize: &[PathNormalization]) -> anyhow::Result<Option<String>> {
@@ -834,96 +383,6 @@ pub fn modify_url(
 	Ok(())
 }
 
-pub(crate) fn query_parameter<'a>(uri: &'a Uri, name: &str) -> Option<Cow<'a, str>> {
-	for (key, value) in form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes()) {
-		if key == name {
-			return Some(value);
-		}
-	}
-	None
-}
-
-pub fn modify_query_parameters<S, R, KSet, VSet, KRemove>(
-	uri: &mut Uri,
-	query_parameters_to_set: S,
-	query_parameters_to_remove: R,
-) -> anyhow::Result<()>
-where
-	S: IntoIterator<Item = (KSet, VSet)>,
-	R: IntoIterator<Item = KRemove>,
-	KSet: AsRef<str>,
-	VSet: AsRef<str>,
-	KRemove: AsRef<str>,
-{
-	let query_parameters_to_set = query_parameters_to_set
-		.into_iter()
-		.map(|(key, value)| (key.as_ref().to_owned(), value.as_ref().to_owned()))
-		.collect::<Vec<_>>();
-	let query_parameters_to_remove = query_parameters_to_remove
-		.into_iter()
-		.map(|key| key.as_ref().to_owned())
-		.collect::<Vec<_>>();
-
-	if query_parameters_to_set.is_empty() && query_parameters_to_remove.is_empty() {
-		return Ok(());
-	}
-
-	let mut parts = std::mem::take(uri).into_parts();
-	let path = parts
-		.path_and_query
-		.as_ref()
-		.map(|pq| pq.path())
-		.filter(|path| !path.is_empty())
-		.unwrap_or("/");
-	let query = parts
-		.path_and_query
-		.as_ref()
-		.and_then(|pq| pq.query())
-		.unwrap_or_default();
-	let mut pairs = form_urlencoded::parse(query.as_bytes())
-		.map(|(key, value)| (key.into_owned(), value.into_owned()))
-		.collect::<Vec<_>>();
-
-	for (key, value) in query_parameters_to_set {
-		pairs.retain(|(current_key, _)| current_key != &key);
-		pairs.push((key, value));
-	}
-
-	if !query_parameters_to_remove.is_empty() {
-		pairs.retain(|(key, _)| {
-			!query_parameters_to_remove
-				.iter()
-				.any(|remove| remove == key)
-		});
-	}
-
-	let mut updated = form_urlencoded::Serializer::new(String::new());
-	for (key, value) in pairs {
-		updated.append_pair(&key, &value);
-	}
-
-	let updated = updated.finish();
-	let new_path: Result<PathAndQuery, _> = if updated.is_empty() {
-		path.to_string()
-	} else {
-		format!("{path}?{updated}")
-	}
-	.parse();
-	match new_path {
-		Ok(p) => {
-			parts.path_and_query = Some(p);
-			*uri = Uri::from_parts(parts)?;
-			Ok(())
-		},
-		Err(e) => {
-			// Just a backup, in the event that somehow our new param was invalid we still set the URI
-			// so its not wiped out
-			*uri = Uri::from_parts(parts)?;
-			Err(e.into())
-		},
-	}
-}
-
 #[derive(Debug)]
 pub enum WellKnownContentTypes {
 	Json,
@@ -979,38 +438,9 @@ pub fn get_host(req: &Request) -> Result<&str, ProxyError> {
 	Ok(host)
 }
 
-/// Read with the request's size limit and remaining body deadline.
-pub async fn read_req_body(req: Request) -> Result<Bytes, axum_core::Error> {
-	let lim = buffer_limit(&req);
-	read_body_with_limit(req.into_body(), lim).await
-}
-
-/// Read with the response's size limit and remaining body deadline.
-pub async fn read_resp_body(resp: Response) -> Result<Bytes, axum_core::Error> {
-	let lim = response_buffer_limit(&resp);
-	read_body_with_limit(resp.into_body(), lim).await
-}
-
-/// Read with the response's size limit and remaining body deadline, retaining its headers.
-pub async fn read_response_body(
-	resp: Response,
-) -> Result<(::http::response::Parts, Bytes), axum_core::Error> {
-	let lim = response_buffer_limit(&resp);
-	let (h, b) = resp.into_parts();
-	read_body_with_limit(b, lim).await.map(|b| (h, b))
-}
-
-/// Inspect within the remaining body deadline.
-pub async fn inspect_body(req: &mut Request) -> anyhow::Result<BodyInspection> {
-	let lim = buffer_limit(req);
-	req.body_mut().inspect(lim).await
-}
-
-/// Inspect within the remaining body deadline.
-pub async fn inspect_response_body(resp: &mut Response) -> anyhow::Result<BodyInspection> {
-	let lim = response_buffer_limit(resp);
-	resp.body_mut().inspect(lim).await
-}
+pub use agent_http::{
+	inspect_body, inspect_response_body, read_req_body, read_resp_body, read_response_body,
+};
 
 // DebugExtensions is a wrapper that logs a requests known-extensions in the Debug implementation.
 // Note: there is no compile time guarantees we did not miss a given extension.

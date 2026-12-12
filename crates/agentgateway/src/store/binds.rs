@@ -388,8 +388,12 @@ impl BackendPolicies {
 				ctx.register_expression(expr);
 			}
 		}
-		if let Some(health) = self.health.as_ref() {
-			health.register_expressions(ctx);
+		if let Some(expr) = self
+			.health
+			.as_ref()
+			.and_then(|p| p.unhealthy_expression.as_ref())
+		{
+			ctx.register_expression(expr);
 		}
 		if let Some(session_affinity) = self.session_affinity.as_ref() {
 			session_affinity.register_expressions(ctx);
@@ -1109,7 +1113,7 @@ impl Store {
 				)
 				.chain(self.policies_for_target_newest_first(&listener_name.as_listener_target_ref()))
 				.chain(path.service.into_iter().flat_map(|service| {
-					self.policies_for_target_newest_first(&service.as_policy_target_ref())
+					self.policies_for_target_newest_first(&PolicyTargetRef::from(service))
 				}))
 				.filter_map(|p| {
 					p.policy
@@ -3756,8 +3760,7 @@ mod tests {
 		let rgk: RouteGroupKey = strng::literal!("ns/svc-a-children");
 
 		// Service-targeted timeout policy on svc-a. Service targets are stored
-		// as Backend(Service { ... }) — the same view NamespacedHostname uses
-		// in as_policy_target_ref().
+		// as Backend(Service { ... }).
 		let svc_policy_key: PolicyKey = strng::literal!("svc-a-timeout");
 		let svc_policy_target = PolicyTarget::Backend(BackendTarget::Service {
 			hostname: svc.hostname.clone(),

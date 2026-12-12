@@ -337,7 +337,12 @@ fn test_authorization_location_expression_extracts_from_cel() {
 		crate::cel::Expression::new_strict(r#"request.headers["x-token"]"#).unwrap(),
 	));
 
-	assert_eq!(location.extract(&req).as_deref(), Some("from-cel"));
+	assert_eq!(
+		location
+			.extract(&req, &crate::proxy::policy_host::GatewayCel)
+			.as_deref(),
+		Some("from-cel")
+	);
 }
 
 #[test]

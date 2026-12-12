@@ -1,0 +1,13 @@
+[package]
+name = "agent-cache"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[dependencies]
+quick_cache.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

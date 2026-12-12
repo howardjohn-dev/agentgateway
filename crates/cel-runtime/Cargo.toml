@@ -1,0 +1,61 @@
+[package]
+name = "agent-cel-runtime"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agent-credentials/crypto-aws-lc", "agent-tls/crypto-aws-lc"]
+crypto-symcrypt = ["agent-credentials/crypto-symcrypt", "agent-tls/crypto-symcrypt"]
+fips = ["agent-credentials/fips", "agent-tls/fips"]
+schema = [
+    "dep:schemars",
+    "agent-core/schema",
+    "agent-credentials/schema",
+    "agent-llm/schema",
+    "agent-model-catalog/schema",
+    "agent-policy/schema",
+    "agent-tls/schema",
+]
+test-helpers = []
+
+[dependencies]
+agent-celx.workspace = true
+agent-core.workspace = true
+agent-credentials.workspace = true
+agent-http.workspace = true
+agent-llm.workspace = true
+agent-model-catalog.workspace = true
+agent-policy.workspace = true
+agent-tls.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+bytes.workspace = true
+cel.workspace = true
+chrono.workspace = true
+cookie.workspace = true
+flagset.workspace = true
+http.workspace = true
+http-serde.workspace = true
+once_cell.workspace = true
+prometheus-client.workspace = true
+rand.workspace = true
+rmcp.workspace = true
+schemars = { workspace = true, optional = true }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tracing.workspace = true
+url.workspace = true
+vector-map.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+http-body-util.workspace = true
+rust_decimal.workspace = true

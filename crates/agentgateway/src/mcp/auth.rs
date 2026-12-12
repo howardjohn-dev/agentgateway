@@ -38,7 +38,11 @@ pub(super) async fn apply_token_validation(
 		return Ok(());
 	}
 	// If a previous JWT policy stripped the token, we cannot validate MCP-specific auth requirements.
-	if req.extensions().get::<Claims>().is_some() && !auth.jwt_validator.has_token(req) {
+	if req.extensions().get::<Claims>().is_some()
+		&& !auth
+			.jwt_validator
+			.has_token(req, &crate::proxy::policy_host::GatewayCel)
+	{
 		if auth.mode == crate::types::agent::McpAuthenticationMode::Permissive {
 			dtrace::pol_result!(
 				"jwt",
@@ -58,9 +62,12 @@ pub(super) async fn apply_token_validation(
 		"MCP auth configured; validating Authorization header (mode={:?})",
 		auth.mode
 	);
-	auth.jwt_validator.apply(None, req).await.map_err(|e| {
-		create_auth_required_response(ProxyError::JwtAuthenticationFailure(e), req, auth)
-	})?;
+	auth
+		.jwt_validator
+		.authenticate(req, &crate::proxy::policy_host::GatewayCel, |_| {})
+		.map_err(|e| {
+			create_auth_required_response(ProxyError::JwtAuthenticationFailure(e), req, auth)
+		})?;
 	Ok(())
 }
 

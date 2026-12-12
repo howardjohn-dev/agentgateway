@@ -274,7 +274,7 @@ impl OidcPolicy {
 		let permissive = self.credentials == OidcCredentials::Permissive;
 		if !is_login_path
 			&& (self.credentials == OidcCredentials::SessionOrBearer || permissive)
-			&& let Some(token) = bearer.extract(req)
+			&& let Some(token) = bearer.extract(req, &crate::proxy::policy_host::GatewayCel)
 		{
 			match self.provider.id_token_validator.validate_claims(&token) {
 				Ok(claims) => {
@@ -472,6 +472,8 @@ impl OidcPolicy {
 	}
 }
 
+impl crate::store::HasExpressions for OidcAuthentication {}
+
 impl crate::store::RequestPolicyTrait for OidcAuthentication {
 	async fn apply(
 		&self,
@@ -492,6 +494,8 @@ impl crate::store::RequestPolicyTrait for OidcAuthentication {
 		}
 	}
 }
+
+impl crate::store::HasExpressions for OidcPolicy {}
 
 impl crate::store::RequestPolicyTrait for OidcPolicy {
 	async fn apply(

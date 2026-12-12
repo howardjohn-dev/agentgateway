@@ -62,9 +62,7 @@ pub mod proto {
 	};
 }
 
-#[apply(schema!)]
-#[derive(Default, ::cel::DynamicType)]
-pub struct ExtAuthzDynamicMetadata(serde_json::Map<String, JsonValue>);
+pub use agent_cel_runtime::ExtAuthzDynamicMetadata;
 
 #[apply(schema!)]
 pub struct BodyOptions {
@@ -1038,20 +1036,11 @@ impl crate::store::BackendPolicyTrait for ExtAuthz {
 	}
 
 	fn expressions(&self) -> impl Iterator<Item = &Expression> {
-		<Self as store::RequestPolicyTrait>::expressions(self)
+		<Self as store::HasExpressions>::expressions(self)
 	}
 }
 
-impl crate::store::RequestPolicyTrait for ExtAuthz {
-	async fn apply(
-		&self,
-		client: &PolicyClient,
-		_log: &mut crate::telemetry::log::RequestLog,
-		req: &mut Request,
-	) -> Result<PolicyResponse, ProxyError> {
-		Box::pin(self.check(client.clone(), req)).await
-	}
-
+impl crate::store::HasExpressions for ExtAuthz {
 	fn expressions(&self) -> impl Iterator<Item = &cel::Expression> {
 		let cache_iter = self.cache.iter().flat_map(|cache| {
 			cache
@@ -1083,6 +1072,17 @@ impl crate::store::RequestPolicyTrait for ExtAuthz {
 			_ => Box::new(std::iter::empty()),
 		};
 		protocol_iter.chain(cache_iter)
+	}
+}
+
+impl crate::store::RequestPolicyTrait for ExtAuthz {
+	async fn apply(
+		&self,
+		client: &PolicyClient,
+		_log: &mut crate::telemetry::log::RequestLog,
+		req: &mut Request,
+	) -> Result<PolicyResponse, ProxyError> {
+		Box::pin(self.check(client.clone(), req)).await
 	}
 }
 

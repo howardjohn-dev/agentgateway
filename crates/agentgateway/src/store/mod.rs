@@ -1,24 +1,22 @@
 mod binds;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
+use agent_discovery::store as discovery;
 pub use binds::{
 	BackendPolicies, BindEvent, BindListeners, FrontendPolices, GatewayPolicies, LLMRequestPolicies,
 	LLMResponsePolicies, RoutePath, RoutePolicies, Store as BindStore,
 	StoreUpdater as BindStoreUpdater,
 };
 use serde::{Serialize, Serializer};
-mod discovery;
 mod policy;
 
-use std::cell::Cell;
-use std::ops::Deref;
-use std::sync::{RwLock, RwLockReadGuard};
-use std::thread::LocalKey;
+pub use agent_core::read_guard::ReadGuard;
+use std::sync::RwLock;
 
 pub use binds::{Dump as BindsDump, PreviousState as BindPreviousState};
 pub use discovery::{
-	Dump as DiscoveryDump, LocalWorkload, PreviousState as DiscoveryPreviousState,
+	Dump as DiscoveryDump, LocalWorkload, PreviousState as DiscoveryPreviousState, SelfWorkload,
 	Store as DiscoveryStore, StoreUpdater as DiscoveryStoreUpdater, WorkloadStore,
 };
 pub use policy::{
@@ -26,27 +24,7 @@ pub use policy::{
 	RequestPolicyTrait, ResponsePolicy, ResponsePolicyTrait,
 };
 
-use crate::types::discovery::Workload;
 use crate::{apply, schema_ser_schema, store};
-
-/// Set-once holder for the gateway's own Workload (locality-aware LB reads this).
-/// Populated at startup in Static mode, or when WDS delivers a matching workload in Wds mode.
-/// TODO ArcSwap or something to support updates after startup
-#[derive(Clone, Debug, Default)]
-pub struct SelfWorkload(Arc<OnceLock<Workload>>);
-
-impl SelfWorkload {
-	pub fn new() -> Self {
-		Self::default()
-	}
-	pub fn get(&self) -> Option<&Workload> {
-		self.0.get()
-	}
-	/// First call wins; later calls are no-ops.
-	pub fn set(&self, w: Workload) {
-		let _ = self.0.set(w);
-	}
-}
 
 #[derive(Clone, Debug)]
 pub struct Stores {
@@ -61,6 +39,26 @@ impl Default for Stores {
 }
 
 impl Stores {
+	/// Resolve the source workload from the discovery store by IP address.
+	pub fn source_workload(
+		&self,
+		network: &agent_core::strng::Strng,
+		addr: std::net::IpAddr,
+	) -> Option<crate::cel::WorkloadContext> {
+		let discovery = self.read_discovery();
+		discovery
+			.workloads
+			.find_address(&crate::types::discovery::NetworkAddress {
+				network: network.clone(),
+				address: addr,
+			})
+			.map(|w| crate::cel::WorkloadContext {
+				name: w.name.clone(),
+				namespace: w.namespace.clone(),
+				service_account: w.service_account.clone(),
+			})
+	}
+
 	pub fn with_ipv6_enabled(ipv6_enabled: bool) -> Stores {
 		Self::new(ipv6_enabled, crate::ThreadingMode::Multithreaded)
 	}
@@ -102,49 +100,6 @@ impl Stores {
 	#[track_caller]
 	pub fn read_discovery(&self) -> ReadGuard<'_, store::DiscoveryStore> {
 		self.discovery.read()
-	}
-}
-
-/// Read guard for a store lock. A second read of a std RwLock on the same thread can deadlock if a
-/// writer is queued in between, so debug builds assert that a thread holds at most one guard per lock.
-pub struct ReadGuard<'a, T> {
-	inner: RwLockReadGuard<'a, T>,
-	#[cfg(debug_assertions)]
-	depth: &'static LocalKey<Cell<u32>>,
-}
-
-impl<'a, T> ReadGuard<'a, T> {
-	#[track_caller]
-	#[cfg_attr(not(debug_assertions), allow(unused_variables))]
-	fn new(lock: &'a RwLock<T>, depth: &'static LocalKey<Cell<u32>>) -> Self {
-		#[cfg(debug_assertions)]
-		assert_eq!(
-			depth.get(),
-			0,
-			"re-entrant store read lock; this can deadlock against a writer"
-		);
-		let inner = lock.read().expect("mutex acquired");
-		#[cfg(debug_assertions)]
-		depth.set(depth.get() + 1);
-		Self {
-			inner,
-			#[cfg(debug_assertions)]
-			depth,
-		}
-	}
-}
-
-impl<T> Deref for ReadGuard<'_, T> {
-	type Target = T;
-	fn deref(&self) -> &T {
-		&self.inner
-	}
-}
-
-impl<T> Drop for ReadGuard<'_, T> {
-	fn drop(&mut self) {
-		#[cfg(debug_assertions)]
-		self.depth.set(self.depth.get() - 1);
 	}
 }
 

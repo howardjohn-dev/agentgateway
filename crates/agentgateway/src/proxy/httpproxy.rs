@@ -151,7 +151,7 @@ async fn set_mcp_cel_context(req: &mut Request, backend: &McpBackend) {
 			message
 		},
 	};
-	let info = mcp::MCPInfo::from_request(req.headers(), &message, backend);
+	let info = mcp::request_info(req.headers(), &message, backend);
 	req.extensions_mut().insert(info);
 }
 
@@ -631,9 +631,12 @@ async fn apply_llm_request_policies(
 		.map(|limits| limits.as_slice())
 		.unwrap_or_default();
 	if !limits.is_empty() {
-		let exec = cel::Executor::new_request(req);
 		let admitted = limits.iter().try_for_each(|lrl| {
-			if let Some((status, charged)) = lrl.charge_tokens(llm_req.input_tokens, &exec)? {
+			if let Some((status, charged)) = lrl.charge_tokens(
+				llm_req.input_tokens,
+				&crate::proxy::policy_host::GatewayCel,
+				req,
+			)? {
 				local_status =
 					http::localratelimit::RateLimitStatus::most_constrained(local_status, Some(status));
 				local_rate_limit.push(charged);
@@ -4836,12 +4839,7 @@ pub fn maybe_set_grpc_status(status: &AsyncLog<u8>, headers: &HeaderMap) {
 	}
 }
 
-pub fn parse_grpc_status(headers: &HeaderMap) -> Option<u8> {
-	headers
-		.get("grpc-status")
-		.and_then(|status| std::str::from_utf8(status.as_bytes()).ok())
-		.and_then(|status| status.parse().ok())
-}
+pub use agent_http::parse_grpc_status;
 
 fn spawn_mirrors(
 	inputs: &Arc<ProxyInputs>,

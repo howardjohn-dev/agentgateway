@@ -61,7 +61,7 @@ impl<P: RequestPolicy> PolicyTest<P> {
 		agent_core::telemetry::testing::setup_test_logging();
 		Self {
 			policy,
-			cel: JsonCel::new(serde_json::json!({})).expect("empty CEL variables must be valid"),
+			cel: JsonCel::default(),
 			backend: RecordingBackend::default(),
 			request: None,
 			response: None,
@@ -238,13 +238,19 @@ impl TestResponse {
 
 /// CEL evaluator backed by top-level variables from a JSON object, plus `request` or
 /// `response` derived from the message being evaluated.
-struct JsonCel {
+pub struct JsonCel {
 	context: cel::Context,
 	variables: serde_json::Map<String, serde_json::Value>,
 }
 
+impl Default for JsonCel {
+	fn default() -> Self {
+		Self::new(serde_json::json!({})).expect("empty CEL variables must be valid")
+	}
+}
+
 impl JsonCel {
-	fn new(variables: serde_json::Value) -> Result<Self, Error> {
+	pub fn new(variables: serde_json::Value) -> Result<Self, Error> {
 		let serde_json::Value::Object(variables) = variables else {
 			return Err(Error::Variable(
 				"test CEL variables must be a JSON object".to_owned(),

@@ -1,0 +1,29 @@
+[package]
+name = "agent-spiffe"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agent-crypto/crypto-aws-lc", "agent-tls/crypto-aws-lc"]
+crypto-symcrypt = ["agent-crypto/crypto-symcrypt", "agent-tls/crypto-symcrypt"]
+fips = ["agent-crypto/fips", "agent-tls/fips"]
+
+[dependencies]
+agent-core.workspace = true
+agent-crypto.workspace = true
+agent-tls.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+serde.workspace = true
+spiffe.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+agent-spiffe-test.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tonic.workspace = true

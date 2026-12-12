@@ -42,6 +42,9 @@
 
 mod backend;
 mod expression;
+pub mod headers;
+mod helpers;
+pub use helpers::{de_duration_or_expression, value_as_byte_or_json};
 mod policy;
 mod properties;
 mod trace;
@@ -54,7 +57,10 @@ pub use backend::{BackendChannel, BackendDispatcher, BackendError, BackendRefere
 pub use expression::{
 	Attributes, Error, Expression, PolicyCel, attributes_for, install_custom_function_attributes,
 };
-pub use policy::{BackendPolicy, PolicyContext, PolicyError, RequestAction, RequestPolicy};
+pub use policy::{
+	BackendPolicy, FilterError, HasExpressions, PolicyContext, PolicyError, RequestAction,
+	RequestPolicy,
+};
 pub use trace::{
 	NoopTrace, PolicyOutcome, PolicyTrace, TraceScope, TraceSeverity, install_policy_trace,
 	policy_trace,

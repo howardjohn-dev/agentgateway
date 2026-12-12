@@ -236,3 +236,32 @@ async fn token_usage_is_settled_per_key() {
 	assert_eq!(remaining(&bob), 30);
 	status(bob).await;
 }
+
+#[test]
+fn request_limits_separate_requested_models() {
+	use crate::http::localratelimit::{RateLimit, RateLimitSpec, RateLimitType};
+	use crate::proxy::policy_host::GatewayCel;
+	let rl = RateLimit::try_from(RateLimitSpec {
+		max_tokens: 1,
+		tokens_per_fill: 1,
+		fill_interval: std::time::Duration::from_secs(60),
+		limit_type: RateLimitType::Requests,
+		key: Some(std::sync::Arc::new(
+			crate::cel::Expression::new_strict("llm.requestModel").unwrap(),
+		)),
+	})
+	.unwrap();
+	let with_model = |model: &str| {
+		let mut req = ::http::Request::new(crate::http::Body::empty());
+		req.extensions_mut().insert(crate::cel::RequestModel {
+			request_model: model.into(),
+			original_model: model.into(),
+		});
+		req
+	};
+	let qwen = with_model("qwen3");
+	assert!(rl.check_request(&GatewayCel, &qwen).is_ok());
+	assert!(rl.check_request(&GatewayCel, &qwen).is_err());
+	let llama = with_model("llama");
+	assert!(rl.check_request(&GatewayCel, &llama).is_ok());
+}

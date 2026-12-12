@@ -448,3 +448,36 @@ impl EncodeLabelValue for OutboundCallSubtype {
 		self.as_str().encode(encoder)
 	}
 }
+
+#[derive(
+	Copy,
+	Clone,
+	Hash,
+	Debug,
+	PartialEq,
+	Eq,
+	prometheus_client::encoding::EncodeLabelValue,
+	Default,
+	serde::Serialize,
+	serde::Deserialize,
+)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum OutboundCallKind {
+	/// The primary backend call
+	#[default]
+	Primary,
+	/// A callout as part of a policy execution
+	Policy,
+	/// A mirrored call
+	Mirror,
+}
+
+impl OutboundCallKind {
+	pub const fn as_str(self) -> &'static str {
+		match self {
+			Self::Primary => "Primary",
+			Self::Policy => "Policy",
+			Self::Mirror => "Mirror",
+		}
+	}
+}

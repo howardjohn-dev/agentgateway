@@ -1,5 +1,5 @@
 pub mod admission;
-pub mod dtrace;
+pub use agent_cel_runtime::dtrace;
 mod gateway;
 pub mod httpproxy;
 pub mod policy_host;
@@ -99,8 +99,8 @@ impl ProxyError {
 			ProxyError::GuardrailRejected { .. } => ProxyResponseReason::Guardrail,
 			ProxyError::DirectResponse { reason, .. } => *reason,
 			ProxyError::RequestLimitExceeded => ProxyResponseReason::Overload,
-			ProxyError::RequestBodyBufferFailed(_) => ProxyResponseReason::InvalidRequest,
-			ProxyError::ResponseBodyBufferFailed(_) => ProxyResponseReason::UpstreamFailure,
+			ProxyError::Buffer(http::buffer::Error::Request(_)) => ProxyResponseReason::InvalidRequest,
+			ProxyError::Buffer(http::buffer::Error::Response(_)) => ProxyResponseReason::UpstreamFailure,
 			ProxyError::RequestBodyReadFailed(_) => ProxyResponseReason::RequestBodyReadFailed,
 		}
 	}
@@ -211,7 +211,7 @@ pub enum ProxyError {
 	#[error("dynamic backend resolved to a prohibited address")]
 	DynamicBackendAddressDenied,
 	#[error("failed to apply filters: {0}")]
-	FilterError(#[from] http::filters::Error),
+	FilterError(http::filters::Error),
 	#[error("cors: {0}")]
 	Cors(http::cors::Error),
 	#[error("model router: {0}")]
@@ -225,9 +225,9 @@ pub enum ProxyError {
 	#[error("mcp authentication failure: {0}")]
 	McpAuthenticationFailure(Box<ProxyError>, mcp::auth::McpResourceChallenge),
 	#[error("basic authentication failure: {0}")]
-	BasicAuthenticationFailure(http::basicauth::Error),
+	BasicAuthenticationFailure(#[from] http::basicauth::Error),
 	#[error("api key authentication failure: {0}")]
-	APIKeyAuthenticationFailure(http::apikey::Error),
+	APIKeyAuthenticationFailure(#[from] http::apikey::Error),
 	#[error("CSRF validation failed")]
 	CsrfValidationFailed,
 	#[error("service not found")]
@@ -310,10 +310,8 @@ pub enum ProxyError {
 	InvalidRequest,
 	#[error("method not allowed")]
 	MethodNotAllowed,
-	#[error("request body buffering failed: {0}")]
-	RequestBodyBufferFailed(anyhow::Error),
-	#[error("response body buffering failed: {0}")]
-	ResponseBodyBufferFailed(anyhow::Error),
+	#[error(transparent)]
+	Buffer(#[from] http::buffer::Error),
 	#[error("reading request body failed: {0}")]
 	RequestBodyReadFailed(anyhow::Error),
 	#[error("request upgrade failed, backend tried {1:?} but {0:?} was requested")]
@@ -338,6 +336,97 @@ impl ProxyError {
 		ProxyError::DirectResponse {
 			reason,
 			response: Box::new(http::SyncResponse::new(response)),
+		}
+	}
+}
+
+impl From<http::csrf::Error> for ProxyError {
+	fn from(_: http::csrf::Error) -> Self {
+		Self::CsrfValidationFailed
+	}
+}
+
+impl From<http::delay::Error> for ProxyError {
+	fn from(_: http::delay::Error) -> Self {
+		Self::RequestTimeout
+	}
+}
+
+impl From<http::compression::Error> for ProxyError {
+	fn from(error: http::compression::Error) -> Self {
+		Self::Processing(error.into())
+	}
+}
+
+impl From<http::concurrencylimit::Error> for ProxyError {
+	fn from(error: http::concurrencylimit::Error) -> Self {
+		Self::ConcurrencyLimitExceeded {
+			limit: error.limit,
+			in_flight: error.in_flight,
+		}
+	}
+}
+
+impl From<http::localratelimit::Error> for ProxyError {
+	fn from(error: http::localratelimit::Error) -> Self {
+		Self::RateLimitExceeded {
+			limit: error.0.limit,
+			remaining: error.0.remaining,
+			reset_seconds: error.0.reset_seconds,
+		}
+	}
+}
+
+impl<E: Into<ProxyError>> From<agent_credentials::AuthenticationError<E>> for ProxyError {
+	fn from(error: agent_credentials::AuthenticationError<E>) -> Self {
+		match error {
+			agent_credentials::AuthenticationError::Rejected(e) => e.into(),
+			agent_credentials::AuthenticationError::Removal(e) => e.into(),
+		}
+	}
+}
+
+impl From<agent_credentials::CredentialError> for ProxyError {
+	fn from(error: agent_credentials::CredentialError) -> Self {
+		Self::Processing(error.0)
+	}
+}
+
+impl From<http::budget::Error> for ProxyError {
+	fn from(error: http::budget::Error) -> Self {
+		match error {
+			http::budget::Error::Exceeded(e) => Self::BudgetExceeded(e),
+			http::budget::Error::Processing(e) => Self::Processing(e),
+		}
+	}
+}
+
+impl From<crate::cel::RequestBodyReadFailed> for ProxyError {
+	fn from(error: crate::cel::RequestBodyReadFailed) -> Self {
+		Self::RequestBodyReadFailed(error.0)
+	}
+}
+
+impl From<http::transformation_cel::Error> for ProxyError {
+	fn from(error: http::transformation_cel::Error) -> Self {
+		Self::Processing(error.0)
+	}
+}
+
+impl From<http::authorization::Error> for ProxyError {
+	fn from(_: http::authorization::Error) -> Self {
+		Self::AuthorizationFailed
+	}
+}
+
+impl From<http::filters::Error> for ProxyError {
+	fn from(error: http::filters::Error) -> Self {
+		match error {
+			http::filters::Error::DirectResponse(response) => Self::DirectResponse {
+				reason: ProxyResponseReason::DirectResponse,
+				response,
+			},
+			e => Self::FilterError(e),
 		}
 	}
 }
@@ -518,8 +607,7 @@ impl ProxyError {
 			ProxyError::InvalidRequest => "invalid request",
 			ProxyError::UpgradeFailed(_, _) => "request upgrade failed",
 			ProxyError::MethodNotAllowed => "method not allowed",
-			ProxyError::RequestBodyBufferFailed(_) => "request body too large",
-			ProxyError::ResponseBodyBufferFailed(_) => "upstream response too large",
+			ProxyError::Buffer(e) => return e.external_message(),
 			ProxyError::RequestBodyReadFailed(_) => "could not read request body",
 		};
 		msg.into()
@@ -554,8 +642,7 @@ impl ProxyError {
 			ProxyError::ModelRouter(ref e) => e.status(),
 			ProxyError::InvalidRequest => StatusCode::BAD_REQUEST,
 			ProxyError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-			ProxyError::RequestBodyBufferFailed(_) => StatusCode::PAYLOAD_TOO_LARGE,
-			ProxyError::ResponseBodyBufferFailed(_) => StatusCode::BAD_GATEWAY,
+			ProxyError::Buffer(ref e) => e.status(),
 			ProxyError::RequestBodyReadFailed(_) => StatusCode::BAD_REQUEST,
 
 			ProxyError::JwtAuthenticationFailure(http::jwt::TokenError::CredentialRemoval(_)) => {
@@ -581,13 +668,7 @@ impl ProxyError {
 				| http::oidc::Error::Config(_)
 				| http::oidc::Error::Http(_) => StatusCode::INTERNAL_SERVER_ERROR,
 			},
-			ProxyError::BasicAuthenticationFailure(ref e) => {
-				if e.is_proxy() {
-					StatusCode::PROXY_AUTHENTICATION_REQUIRED
-				} else {
-					StatusCode::UNAUTHORIZED
-				}
-			},
+			ProxyError::BasicAuthenticationFailure(ref e) => agent_policy::PolicyError::status(e),
 			ProxyError::APIKeyAuthenticationFailure(_) => StatusCode::UNAUTHORIZED,
 			ProxyError::McpAuthenticationFailure(ref inner, _)
 				if matches!(

@@ -9,6 +9,9 @@ use std::time::Instant;
 /// The policy module must define `TRACE_POLICY_KIND`.
 #[macro_export]
 macro_rules! pol_event {
+ ($severity:expr, details = $details:expr $(,)?) => {
+  $crate::PolicyTrace::structured_event($crate::policy_trace(),TRACE_POLICY_KIND, $severity, &|| $details)
+ };
 	($severity:expr, $($arg:tt)+) => {
 		$crate::PolicyTrace::event(
 			$crate::policy_trace(),
@@ -122,6 +125,16 @@ pub trait PolicyTrace: Send + Sync {
 		if tracing::enabled!(tracing::Level::DEBUG) {
 			tracing::debug!(policy_kind = kind, details = details(), "policy event");
 		}
+	}
+
+	/// Emits a structured event without serializing its fields into a message.
+	fn structured_event(
+		&self,
+		kind: &'static str,
+		_severity: TraceSeverity,
+		details: &dyn Fn() -> serde_json::Value,
+	) {
+		tracing::debug!(policy_kind = kind, details = ?details(), "policy event");
 	}
 
 	fn result(

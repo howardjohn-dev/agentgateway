@@ -1,0 +1,39 @@
+[package]
+name = "agent-policy-api-key"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agent-credentials/crypto-aws-lc"]
+crypto-symcrypt = ["agent-credentials/crypto-symcrypt"]
+fips = ["agent-credentials/fips"]
+schema = ["dep:schemars", "agent-core/schema", "agent-credentials/schema", "agent-policy/schema"]
+
+[dependencies]
+agent-core.workspace = true
+agent-credentials.workspace = true
+agent-database.workspace = true
+agent-http.workspace = true
+agent-policy.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+dashmap.workspace = true
+rust_decimal.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+sqlx.workspace = true
+sqlx-macros.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+agent-policy = { workspace = true, features = ["testing"] }
+futures.workspace = true
+http.workspace = true
+uuid.workspace = true

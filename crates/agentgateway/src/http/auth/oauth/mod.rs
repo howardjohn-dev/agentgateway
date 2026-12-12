@@ -902,7 +902,7 @@ pub(super) fn extract_subject_token(
 	req: &Request,
 ) -> Option<String> {
 	source
-		.extract(req)
+		.extract(req, &crate::proxy::policy_host::GatewayCel)
 		.filter(|t| !t.trim().is_empty())
 		.map(Cow::into_owned)
 }
@@ -914,7 +914,7 @@ fn actor_token_from_request(
 ) -> Result<(SecretString, OAuthTokenType), ProxyError> {
 	let token = spec
 		.source
-		.extract(req)
+		.extract(req, &crate::proxy::policy_host::GatewayCel)
 		.map(|token| token.into_owned())
 		.ok_or_else(|| {
 			debug!("oauth token exchange actor token missing");

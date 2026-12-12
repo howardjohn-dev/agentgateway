@@ -293,7 +293,7 @@ fn convert_tls_cipher_suites(
 			continue;
 		}
 		match proto::agent::tls_config::CipherSuite::try_from(raw) {
-			Ok(suite) => match crate::transport::tls::CipherSuite::try_from(suite) {
+			Ok(suite) => match cipher_suite_from_proto(suite) {
 				Ok(suite) => out.push(suite),
 				Err(e) => {
 					diagnostics.add_warning(format!("unknown/unsupported TLS cipher suite {raw}: {e}"));
@@ -322,7 +322,7 @@ fn convert_tls_key_exchange_groups(
 			continue;
 		}
 		match proto::agent::tls_config::KeyExchangeGroup::try_from(raw) {
-			Ok(group) => match crate::transport::tls::KeyExchangeGroup::try_from(group) {
+			Ok(group) => match key_exchange_group_from_proto(group) {
 				Ok(group) => out.push(group),
 				Err(e) => {
 					diagnostics.add_warning(format!(
@@ -340,59 +340,53 @@ fn convert_tls_key_exchange_groups(
 	if out.is_empty() { None } else { Some(out) }
 }
 
-impl TryFrom<proto::agent::tls_config::CipherSuite> for crate::transport::tls::CipherSuite {
-	type Error = anyhow::Error;
-
-	fn try_from(value: proto::agent::tls_config::CipherSuite) -> Result<Self, Self::Error> {
-		use crate::transport::tls::CipherSuite as Cs;
-		match value {
-			proto::agent::tls_config::CipherSuite::Unspecified => Err(anyhow::anyhow!(
-				"unsupported cipher suite: CIPHER_SUITE_UNSPECIFIED"
-			)),
-			proto::agent::tls_config::CipherSuite::TlsAes256GcmSha384 => Ok(Cs::TLS_AES_256_GCM_SHA384),
-			proto::agent::tls_config::CipherSuite::TlsAes128GcmSha256 => Ok(Cs::TLS_AES_128_GCM_SHA256),
-			proto::agent::tls_config::CipherSuite::TlsChacha20Poly1305Sha256 => {
-				Ok(Cs::TLS_CHACHA20_POLY1305_SHA256)
-			},
-			proto::agent::tls_config::CipherSuite::TlsEcdheEcdsaWithAes256GcmSha384 => {
-				Ok(Cs::TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384)
-			},
-			proto::agent::tls_config::CipherSuite::TlsEcdheEcdsaWithAes128GcmSha256 => {
-				Ok(Cs::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256)
-			},
-			proto::agent::tls_config::CipherSuite::TlsEcdheEcdsaWithChacha20Poly1305Sha256 => {
-				Ok(Cs::TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256)
-			},
-			proto::agent::tls_config::CipherSuite::TlsEcdheRsaWithAes256GcmSha384 => {
-				Ok(Cs::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)
-			},
-			proto::agent::tls_config::CipherSuite::TlsEcdheRsaWithAes128GcmSha256 => {
-				Ok(Cs::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256)
-			},
-			proto::agent::tls_config::CipherSuite::TlsEcdheRsaWithChacha20Poly1305Sha256 => {
-				Ok(Cs::TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256)
-			},
-		}
+fn cipher_suite_from_proto(
+	value: proto::agent::tls_config::CipherSuite,
+) -> anyhow::Result<crate::transport::tls::CipherSuite> {
+	use crate::transport::tls::CipherSuite as Cs;
+	match value {
+		proto::agent::tls_config::CipherSuite::Unspecified => Err(anyhow::anyhow!(
+			"unsupported cipher suite: CIPHER_SUITE_UNSPECIFIED"
+		)),
+		proto::agent::tls_config::CipherSuite::TlsAes256GcmSha384 => Ok(Cs::TLS_AES_256_GCM_SHA384),
+		proto::agent::tls_config::CipherSuite::TlsAes128GcmSha256 => Ok(Cs::TLS_AES_128_GCM_SHA256),
+		proto::agent::tls_config::CipherSuite::TlsChacha20Poly1305Sha256 => {
+			Ok(Cs::TLS_CHACHA20_POLY1305_SHA256)
+		},
+		proto::agent::tls_config::CipherSuite::TlsEcdheEcdsaWithAes256GcmSha384 => {
+			Ok(Cs::TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384)
+		},
+		proto::agent::tls_config::CipherSuite::TlsEcdheEcdsaWithAes128GcmSha256 => {
+			Ok(Cs::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256)
+		},
+		proto::agent::tls_config::CipherSuite::TlsEcdheEcdsaWithChacha20Poly1305Sha256 => {
+			Ok(Cs::TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256)
+		},
+		proto::agent::tls_config::CipherSuite::TlsEcdheRsaWithAes256GcmSha384 => {
+			Ok(Cs::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)
+		},
+		proto::agent::tls_config::CipherSuite::TlsEcdheRsaWithAes128GcmSha256 => {
+			Ok(Cs::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256)
+		},
+		proto::agent::tls_config::CipherSuite::TlsEcdheRsaWithChacha20Poly1305Sha256 => {
+			Ok(Cs::TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256)
+		},
 	}
 }
 
-impl TryFrom<proto::agent::tls_config::KeyExchangeGroup>
-	for crate::transport::tls::KeyExchangeGroup
-{
-	type Error = anyhow::Error;
-
-	fn try_from(value: proto::agent::tls_config::KeyExchangeGroup) -> Result<Self, Self::Error> {
-		use crate::transport::tls::KeyExchangeGroup as Kx;
-		match value {
-			proto::agent::tls_config::KeyExchangeGroup::Unspecified => Err(anyhow::anyhow!(
-				"unsupported key exchange group: KEY_EXCHANGE_GROUP_UNSPECIFIED"
-			)),
-			proto::agent::tls_config::KeyExchangeGroup::X25519 => Ok(Kx::X25519),
-			proto::agent::tls_config::KeyExchangeGroup::P256 => Ok(Kx::P256),
-			proto::agent::tls_config::KeyExchangeGroup::P384 => Ok(Kx::P384),
-			proto::agent::tls_config::KeyExchangeGroup::X25519Mlkem768 => Ok(Kx::X25519_MLKEM768),
-			proto::agent::tls_config::KeyExchangeGroup::Mlkem1024 => Ok(Kx::MLKEM1024),
-		}
+fn key_exchange_group_from_proto(
+	value: proto::agent::tls_config::KeyExchangeGroup,
+) -> anyhow::Result<crate::transport::tls::KeyExchangeGroup> {
+	use crate::transport::tls::KeyExchangeGroup as Kx;
+	match value {
+		proto::agent::tls_config::KeyExchangeGroup::Unspecified => Err(anyhow::anyhow!(
+			"unsupported key exchange group: KEY_EXCHANGE_GROUP_UNSPECIFIED"
+		)),
+		proto::agent::tls_config::KeyExchangeGroup::X25519 => Ok(Kx::X25519),
+		proto::agent::tls_config::KeyExchangeGroup::P256 => Ok(Kx::P256),
+		proto::agent::tls_config::KeyExchangeGroup::P384 => Ok(Kx::P384),
+		proto::agent::tls_config::KeyExchangeGroup::X25519Mlkem768 => Ok(Kx::X25519_MLKEM768),
+		proto::agent::tls_config::KeyExchangeGroup::Mlkem1024 => Ok(Kx::MLKEM1024),
 	}
 }
 
@@ -2765,7 +2759,9 @@ fn backend_policy_from_proto(
 		Some(bps::Kind::RequestRedirect(rr)) => {
 			BackendTrafficPolicy::RequestRedirect(request_redirect_from_proto(rr)?)
 		},
-		Some(bps::Kind::UrlRewrite(ur)) => BackendTrafficPolicy::UrlRewrite(ur.try_into()?),
+		Some(bps::Kind::UrlRewrite(ur)) => {
+			BackendTrafficPolicy::UrlRewrite(url_rewrite_from_proto(ur)?)
+		},
 		Some(bps::Kind::RequestMirror(m)) => {
 			let mirrors = request_mirrors_from_proto(m);
 			BackendTrafficPolicy::RequestMirror(mirrors)
@@ -3405,7 +3401,7 @@ fn traffic_policy_from_proto(
 			TrafficPolicy::RequestRedirect(RequestPolicy::single(request_redirect_from_proto(rr)?))
 		},
 		Some(tps::Kind::UrlRewrite(ur)) => {
-			TrafficPolicy::UrlRewrite(RequestPolicy::single(ur.try_into()?))
+			TrafficPolicy::UrlRewrite(RequestPolicy::single(url_rewrite_from_proto(ur)?))
 		},
 		Some(tps::Kind::RequestMirror(m)) => {
 			let mirrors = request_mirrors_from_proto(m);
@@ -4289,22 +4285,19 @@ impl From<&proto::agent::KeepaliveConfig> for KeepaliveConfig {
 	}
 }
 
-impl TryFrom<&proto::agent::UrlRewrite> for http::filters::UrlRewrite {
-	type Error = ProtoError;
-	fn try_from(ur: &proto::agent::UrlRewrite) -> Result<Self, Self::Error> {
-		Ok(http::filters::UrlRewrite {
-			authority: default_as_none(ur.host.as_str())
-				.map(|h| h.try_into().map(HostRedirect::Host))
-				.transpose()?,
-			path: match &ur.path {
-				Some(proto::agent::url_rewrite::Path::Full(f)) => Some(PathRedirect::Full(strng::new(f))),
-				Some(proto::agent::url_rewrite::Path::Prefix(p)) => {
-					Some(PathRedirect::Prefix(strng::new(p)))
-				},
-				None => None,
-			},
-		})
-	}
+fn url_rewrite_from_proto(
+	ur: &proto::agent::UrlRewrite,
+) -> Result<http::filters::UrlRewrite, ProtoError> {
+	Ok(http::filters::UrlRewrite {
+		authority: default_as_none(ur.host.as_str())
+			.map(|h| h.try_into().map(HostRedirect::Host))
+			.transpose()?,
+		path: match &ur.path {
+			Some(proto::agent::url_rewrite::Path::Full(f)) => Some(PathRedirect::Full(strng::new(f))),
+			Some(proto::agent::url_rewrite::Path::Prefix(p)) => Some(PathRedirect::Prefix(strng::new(p))),
+			None => None,
+		},
+	})
 }
 
 fn policy_target_from_proto(t: &proto::agent::PolicyTarget) -> Result<PolicyTarget, ProtoError> {
@@ -4897,7 +4890,7 @@ mod tests {
 	use serde_json::json;
 
 	use super::*;
-	use crate::store::RequestPolicyTrait;
+	use crate::store::HasExpressions;
 	use crate::types::proto::agent::backend_policy_spec::Ai;
 
 	#[test]
@@ -5911,7 +5904,7 @@ MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgltxBTVDLg7C6vE1T
 		] {
 			let mut request = ::http::Request::new(crate::http::Body::empty());
 			assert!(matches!(
-				validator.apply(None, &mut request).await,
+				validator.authenticate(&mut request, &crate::proxy::policy_host::GatewayCel, |_| {}),
 				Err(TokenError::Missing)
 			));
 			request.headers_mut().insert(
@@ -5921,7 +5914,7 @@ MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgltxBTVDLg7C6vE1T
 					.unwrap(),
 			);
 			assert!(matches!(
-				validator.apply(None, &mut request).await,
+				validator.authenticate(&mut request,&crate::proxy::policy_host::GatewayCel, |_| {}),
 				Err(TokenError::UnknownKeyId(kid)) if kid == "kid"
 			));
 		}

@@ -12,41 +12,100 @@ members = [
     "crates/agentgateway",
     "crates/agentgateway-app",
     "crates/agentgateway-server",
+    "crates/backend-tls",
+    "crates/cache",
     "crates/cel-fork/cel",
     "crates/cel-fork/cel-derive",
+    "crates/cel-runtime",
     "crates/celx",
-    "crates/llm",
-    "crates/mcp-openapi",
-    "crates/pool",
     "crates/core",
-    "crates/http",
-    "crates/policy-core",
-    "crates/policies/cors",
+    "crates/credentials",
+    "crates/crypto",
+    "crates/database",
+    "crates/discovery",
     "crates/hbone",
     "crates/htpasswd-verify-fork",
+    "crates/http",
+    "crates/llm",
+    "crates/log-store",
+    "crates/mcp-openapi",
+    "crates/model-catalog",
+    "crates/policies/api-key",
+    "crates/policies/authorization",
+    "crates/policies/basic-auth",
+    "crates/policies/buffer",
+    "crates/policies/compression",
+    "crates/policies/concurrency-limit",
+    "crates/policies/cors",
+    "crates/policies/csrf",
+    "crates/policies/delay",
+    "crates/policies/filters",
+    "crates/policies/health",
+    "crates/policies/jwt",
+    "crates/policies/local-rate-limit",
+    "crates/policies/retry",
+    "crates/policies/session",
+    "crates/policies/timeout",
+    "crates/policies/transformation",
+    "crates/policy-core",
+    "crates/pool",
     "crates/protos",
+    "crates/resources",
+    "crates/session",
+    "crates/spiffe",
+    "crates/tls",
     "crates/xds",
-    # Dev-only. Building it by default would enable test transports in production.
+    # Development tools and test fixtures.
     "crates/mcp-test",
+    "crates/spiffe-test",
     "crates/xtask",
 ]
 default-members = [
     "crates/agentgateway",
     "crates/agentgateway-app",
     "crates/agentgateway-server",
+    "crates/backend-tls",
+    "crates/cache",
     "crates/cel-fork/cel",
     "crates/cel-fork/cel-derive",
+    "crates/cel-runtime",
     "crates/celx",
-    "crates/llm",
-    "crates/mcp-openapi",
-    "crates/pool",
     "crates/core",
-    "crates/http",
-    "crates/policy-core",
-    "crates/policies/cors",
+    "crates/credentials",
+    "crates/crypto",
+    "crates/database",
+    "crates/discovery",
     "crates/hbone",
     "crates/htpasswd-verify-fork",
+    "crates/http",
+    "crates/llm",
+    "crates/log-store",
+    "crates/mcp-openapi",
+    "crates/model-catalog",
+    "crates/policies/api-key",
+    "crates/policies/authorization",
+    "crates/policies/basic-auth",
+    "crates/policies/buffer",
+    "crates/policies/compression",
+    "crates/policies/concurrency-limit",
+    "crates/policies/cors",
+    "crates/policies/csrf",
+    "crates/policies/delay",
+    "crates/policies/filters",
+    "crates/policies/health",
+    "crates/policies/jwt",
+    "crates/policies/local-rate-limit",
+    "crates/policies/retry",
+    "crates/policies/session",
+    "crates/policies/timeout",
+    "crates/policies/transformation",
+    "crates/policy-core",
+    "crates/pool",
     "crates/protos",
+    "crates/resources",
+    "crates/session",
+    "crates/spiffe",
+    "crates/tls",
     "crates/xds",
 ]
 
@@ -57,15 +116,45 @@ license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-agent-core = { path = "crates/core" }
+agent-backend-tls = { path = "crates/backend-tls", default-features = false }
+agent-cache = { path = "crates/cache" }
+agent-cel-runtime = { path = "crates/cel-runtime", default-features = false }
 agent-celx = { path = "crates/celx" }
+agent-core = { path = "crates/core" }
+agent-credentials = { path = "crates/credentials", default-features = false }
+agent-crypto = { path = "crates/crypto", default-features = false }
+agent-database = { path = "crates/database" }
+agent-discovery = { path = "crates/discovery" }
 agent-hbone = { path = "crates/hbone" }
 agent-http = { path = "crates/http" }
 agent-llm = { path = "crates/llm" }
+agent-log-store = { path = "crates/log-store" }
 agent-mcp-openapi = { path = "crates/mcp-openapi" }
+agent-model-catalog = { path = "crates/model-catalog" }
 agent-policy = { path = "crates/policy-core" }
+agent-policy-api-key = { path = "crates/policies/api-key", default-features = false }
+agent-policy-authorization = { path = "crates/policies/authorization", default-features = false }
+agent-policy-basic-auth = { path = "crates/policies/basic-auth", default-features = false }
+agent-policy-buffer = { path = "crates/policies/buffer" }
+agent-policy-compression = { path = "crates/policies/compression" }
+agent-policy-concurrency-limit = { path = "crates/policies/concurrency-limit" }
 agent-policy-cors = { path = "crates/policies/cors" }
+agent-policy-csrf = { path = "crates/policies/csrf" }
+agent-policy-delay = { path = "crates/policies/delay" }
+agent-policy-filters = { path = "crates/policies/filters" }
+agent-policy-health = { path = "crates/policies/health" }
+agent-policy-jwt = { path = "crates/policies/jwt", default-features = false }
+agent-policy-local-rate-limit = { path = "crates/policies/local-rate-limit" }
+agent-policy-retry = { path = "crates/policies/retry", default-features = false }
+agent-policy-session = { path = "crates/policies/session", default-features = false }
+agent-policy-timeout = { path = "crates/policies/timeout" }
+agent-policy-transformation = { path = "crates/policies/transformation", default-features = false }
 agent-pool = { path = "crates/pool" }
+agent-resources = { path = "crates/resources" }
+agent-session = { path = "crates/session", default-features = false }
+agent-spiffe = { path = "crates/spiffe", default-features = false }
+agent-spiffe-test = { path = "crates/spiffe-test" }
+agent-tls = { path = "crates/tls", default-features = false }
 agent-xds = { path = "crates/xds" }
 agentgateway = { path = "crates/agentgateway" }
 agentgateway-server = { path = "crates/agentgateway-server" }
@@ -192,6 +281,7 @@ reqwest = { version = "0.13", default-features = false, features = [
 ] }
 rstest = "0.29"
 rust_decimal = { version = "1", default-features = false }
+mime = "0.3"
 mime_guess = "2.0"
 rustc_version = "0.4"
 rustls = { version = "0.23", default-features = false, features = ["tls12", "std", "logging"] }
