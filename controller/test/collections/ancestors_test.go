@@ -1,4 +1,4 @@
-package translator_test
+package collections
 
 import (
 	"bytes"
@@ -55,14 +55,6 @@ var ancestorTemplateFuncs = template.FuncMap{
 		return ref.Kind == ancestorServiceKind
 	},
 }
-
-var gatewayClassYAML = `apiVersion: gateway.networking.k8s.io/v1
-kind: GatewayClass
-metadata:
-  name: agentgateway
-spec:
-  controllerName: agentgateway.dev/agentgateway
-`
 
 var gatewayYAMLTemplate = template.Must(template.New("gateway").Parse(`apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway

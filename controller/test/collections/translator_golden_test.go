@@ -1,4 +1,4 @@
-package translator_test
+package collections
 
 import (
 	"fmt"
@@ -18,8 +18,10 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer"
 )
 
+const translatorTestdata = "../../pkg/agentgateway/translator/testdata"
+
 func TestReferences(t *testing.T) {
-	testutils.RunForDirectory(t, "testdata/references", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+	testutils.RunForDirectory(t, translatorTestdata+"/references", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
 		sq, ri := testutils.Syncer(t, ctx, "")
 		r := ri.Outputs.Resources.List()
 		r = slices.FilterInPlace(r, func(resource ir.AgwResource) bool {
@@ -33,7 +35,7 @@ func TestReferences(t *testing.T) {
 }
 
 func TestReferenceGrants(t *testing.T) {
-	testutils.RunForDirectory(t, "testdata/references-policy-refgrants", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+	testutils.RunForDirectory(t, translatorTestdata+"/references-policy-refgrants", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
 		ctx.Collections.Settings.BackendRefGrantMode = apisettings.BackendRefGrantModeRouteAndPolicy
 		sq, ri := testutils.Syncer(t, ctx, "AgentgatewayPolicy", "AgentgatewayBackend")
 		r := ri.Outputs.Resources.List()
@@ -48,7 +50,7 @@ func TestReferenceGrants(t *testing.T) {
 }
 
 func TestRouteCollection(t *testing.T) {
-	testutils.RunForDirectory(t, "testdata/routes", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+	testutils.RunForDirectory(t, translatorTestdata+"/routes", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
 		sq, ri := testutils.Syncer(t, ctx, "HTTPRoute", "GRPCRoute", "TCPRoute", "TLSRoute", "UDPRoute", "InferencePool")
 		r := ri.Outputs.Resources.List()
 		r = slices.FilterInPlace(r, func(resource ir.AgwResource) bool {
@@ -62,7 +64,7 @@ func TestRouteCollection(t *testing.T) {
 }
 
 func TestModels(t *testing.T) {
-	testutils.RunForDirectory(t, "testdata/models", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+	testutils.RunForDirectory(t, translatorTestdata+"/models", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
 		sq, ri := testutils.Syncer(t, ctx, "Gateway", "AgentgatewayModel", "HTTPRoute", "InferencePool")
 		r := ri.Outputs.Resources.List()
 		return sq.Dump(), slices.SortBy(r, func(a ir.AgwResource) string {
@@ -72,7 +74,7 @@ func TestModels(t *testing.T) {
 }
 
 func TestRouteDelegation(t *testing.T) {
-	testutils.RunForDirectory(t, "testdata/delegation", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+	testutils.RunForDirectory(t, translatorTestdata+"/delegation", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
 		sq, ri := testutils.Syncer(t, ctx, "HTTPRoute", "GRPCRoute", "TCPRoute", "TLSRoute", "UDPRoute", "InferencePool")
 		r := ri.Outputs.Resources.List()
 		r = slices.FilterInPlace(r, func(resource ir.AgwResource) bool {
@@ -86,7 +88,7 @@ func TestRouteDelegation(t *testing.T) {
 }
 
 func TestGatewayCollection(t *testing.T) {
-	testutils.RunForDirectory(t, "testdata/gateways", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+	testutils.RunForDirectory(t, translatorTestdata+"/gateways", func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
 		sq, ri := testutils.Syncer(t, ctx, "Gateway", "ListenerSet", "HTTPRoute")
 		r := ri.Outputs.Resources.List()
 		return sq.Dump(), slices.SortBy(r, func(a ir.AgwResource) string {
@@ -96,7 +98,7 @@ func TestGatewayCollection(t *testing.T) {
 }
 
 func TestBackends(t *testing.T) {
-	testutils.RunForDirectory(t, "testdata/backends", func(t *testing.T, ctx plugins.PolicyCtx) (any, []any) {
+	testutils.RunForDirectory(t, translatorTestdata+"/backends", func(t *testing.T, ctx plugins.PolicyCtx) (any, []any) {
 		ctx.Collections.Settings.EnableXBackend = true
 		dummyRoutes := setupDummyAncestorMapping(ctx)
 		ctx.Collections.HTTPRoutes = krt.JoinCollection([]krt.Collection[*gwv1.HTTPRoute]{

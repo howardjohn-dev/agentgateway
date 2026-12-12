@@ -1,4 +1,4 @@
-package krtxds_test
+package collections
 
 import (
 	"context"

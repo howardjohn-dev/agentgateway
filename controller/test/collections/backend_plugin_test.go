@@ -1,4 +1,4 @@
-package agentgatewaybackend_test
+package collections
 
 import (
 	"fmt"
@@ -407,7 +407,7 @@ func TestBuildMCP(t *testing.T) {
 				return jsonMarshalProto{e}
 			}))
 			assert.NoError(t, err)
-			testutils.CompareGolden(t, b, fmt.Sprintf("testdata/%v.yaml", tt.name))
+			testutils.CompareGolden(t, b, fmt.Sprintf("../../pkg/syncer/backend/testdata/%v.yaml", tt.name))
 		})
 	}
 }
@@ -916,7 +916,7 @@ func TestBuildAIBackend(t *testing.T) {
 
 			b, err := protomarshal.ToYAML(result[0])
 			assert.NoError(t, err)
-			testutils.CompareGolden(t, []byte(b), fmt.Sprintf("testdata/%v.yaml", tt.name))
+			testutils.CompareGolden(t, []byte(b), fmt.Sprintf("../../pkg/syncer/backend/testdata/%v.yaml", tt.name))
 		})
 	}
 }

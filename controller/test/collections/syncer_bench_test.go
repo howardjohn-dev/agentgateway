@@ -1,4 +1,4 @@
-package translator_test
+package collections
 
 import (
 	"bytes"
@@ -34,7 +34,7 @@ import (
 )
 
 // BenchmarkSyncer benchmarks the full syncer stack against scenarios built from
-// pilot-load style templates in testdata/bench.
+// pilot-load style templates in ../../pkg/agentgateway/translator/testdata/bench.
 //
 // A scenario is a list of configs; each renders a template Replicas times in each of its
 // Namespaces, naming instances <Name>-<index>. Once the scenario is synced, every config whose template is marked
@@ -52,7 +52,7 @@ import (
 //
 // Example:
 //
-//	go test ./pkg/agentgateway/translator/ -run '^$' -bench 'BenchmarkSyncer/httproutes/refresh=httproute' -benchmem
+//	go test ./test/collections/ -run '^$' -bench 'BenchmarkSyncer/httproutes/refresh=httproute' -benchmem
 func BenchmarkSyncer(b *testing.B) {
 	// This does some lazy-loading, so load it upfront out of the benchmark
 	_ = kube.NewFakeClient(apiclient.Registry)
@@ -109,7 +109,7 @@ func gatewayConfigs() ([]string, []benchConfig) {
 }
 
 type benchConfig struct {
-	// Template is the file name in testdata/bench, without extension.
+	// Template is the file name in ../../pkg/agentgateway/translator/testdata/bench, without extension.
 	Template string
 	// Name prefixes instance names (<Name>-<index>). Defaults to Template. Configs sharing a Name
 	// render matching names, e.g. an HTTPRoute pointing at the Service of the same app.
@@ -345,7 +345,7 @@ func isEmptyYAML(doc string) bool {
 }
 
 func loadBenchTemplates(t testing.TB) map[string]*template.Template {
-	files, err := filepath.Glob("testdata/bench/*.yaml")
+	files, err := filepath.Glob(translatorTestdata + "/bench/*.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

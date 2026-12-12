@@ -1,4 +1,4 @@
-package plugins_test
+package collections
 
 import (
 	"strings"
@@ -11,20 +11,20 @@ import (
 )
 
 func TestTrafficPolicies(t *testing.T) {
-	policyTest(t, "testdata/trafficpolicy")
+	policyTest(t, "trafficpolicy")
 }
 
 func TestBackendPolicies(t *testing.T) {
-	policyTest(t, "testdata/backendpolicy")
+	policyTest(t, "backendpolicy")
 }
 
 func TestFrontendPolicies(t *testing.T) {
-	policyTest(t, "testdata/frontendpolicy")
+	policyTest(t, "frontendpolicy")
 }
 
 func policyTest(t *testing.T, folder string) {
 	t.Helper()
-	testutils.RunForDirectory(t, folder, func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+	testutils.RunForDirectory(t, "../../pkg/agentgateway/plugins/testdata/"+folder, func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
 		sq, ri := testutils.Syncer(t, ctx, "AgentgatewayPolicy")
 		r := ri.Outputs.Resources.List()
 		r = slices.FilterInPlace(r, func(resource ir.AgwResource) bool {

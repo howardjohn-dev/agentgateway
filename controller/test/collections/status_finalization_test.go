@@ -1,4 +1,4 @@
-package syncer_test
+package collections
 
 import (
 	"context"

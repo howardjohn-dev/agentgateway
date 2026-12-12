@@ -1,4 +1,4 @@
-package jwks_test
+package collections
 
 import (
 	"testing"
