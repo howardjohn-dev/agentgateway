@@ -21,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/net"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/version"
 	"k8s.io/client-go/tools/pager"
@@ -149,7 +150,7 @@ func run(cmd *cobra.Command, f *flags) error {
 }
 
 func (c *collector) collect(ctx context.Context) {
-	sv, err := c.client.Kube().Discovery().ServerVersion()
+	sv, err := c.client.Discovery().ServerVersion()
 	c.addErr(err, "get server version")
 	versions, _ := yaml.Marshal(struct {
 		Agctl      *pkgversion.VersionInfo `json:"agctl"`
@@ -158,7 +159,7 @@ func (c *collector) collect(ctx context.Context) {
 	c.writeFile("version.yaml", versions)
 
 	// Partial results are returned when some API groups are unavailable.
-	resources, err := c.client.Kube().Discovery().ServerPreferredResources()
+	resources, err := c.client.Discovery().ServerPreferredResources()
 	c.addErr(err, "discover resources")
 
 	g := c.group()
@@ -255,7 +256,8 @@ func (c *collector) collect(ctx context.Context) {
 
 func (c *collector) collectPod(ctx context.Context, pod *corev1.Pod) {
 	dir := path.Join(pod.Namespace, pod.Name)
-	pods := c.client.Kube().CoreV1().Pods(pod.Namespace)
+	pods := c.client.RESTClientFor(corev1.SchemeGroupVersion)
+	codec := runtime.NewParameterCodec(c.client.Registry().Scheme)
 	for _, st := range pod.Status.ContainerStatuses {
 		for _, previous := range []bool{false, true} {
 			if previous && st.RestartCount == 0 {
@@ -276,7 +278,8 @@ func (c *collector) collectPod(ctx context.Context, pod *corev1.Pod) {
 			if previous {
 				name = st.Name + ".previous.log"
 			}
-			logs, err := pods.GetLogs(pod.Name, opts).DoRaw(ctx)
+			logs, err := pods.Get().Namespace(pod.Namespace).Resource("pods").Name(pod.Name).
+				SubResource("log").VersionedParams(opts, codec).DoRaw(ctx)
 			if c.addErr(err, "get logs %s/%s", dir, name) {
 				c.writeFile(path.Join("logs", dir, name), logs)
 			}
@@ -295,7 +298,8 @@ func (c *collector) collectPod(ctx context.Context, pod *corev1.Pod) {
 		metricsPort = controllerMetricsPort
 	}
 	if metricsPort != "" {
-		metrics, err := pods.ProxyGet("http", pod.Name, metricsPort, "metrics", nil).DoRaw(ctx)
+		metrics, err := pods.Get().Namespace(pod.Namespace).Resource("pods").
+			Name(net.JoinSchemeNamePort("http", pod.Name, metricsPort)).SubResource("proxy").Suffix("metrics").DoRaw(ctx)
 		if c.addErr(err, "get metrics %s", dir) {
 			c.writeFile(path.Join("metrics", dir+".txt"), metrics)
 		}
