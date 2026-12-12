@@ -1,5 +1,5 @@
-use crate::llm::policy::pii::pattern_recognizer::PatternRecognizer;
-use crate::llm::policy::pii::recognizer::Recognizer;
+use crate::pattern_recognizer::PatternRecognizer;
+use crate::recognizer::Recognizer;
 
 pub struct CreditCardRecognizer {
 	recognizer: PatternRecognizer,

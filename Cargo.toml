@@ -31,6 +31,8 @@ members = [
     "crates/log-store",
     "crates/mcp-openapi",
     "crates/model-catalog",
+    "crates/oauth",
+    "crates/pii",
     "crates/policies/api-key",
     "crates/policies/authorization",
     "crates/policies/aws",
@@ -88,6 +90,8 @@ default-members = [
     "crates/log-store",
     "crates/mcp-openapi",
     "crates/model-catalog",
+    "crates/oauth",
+    "crates/pii",
     "crates/policies/api-key",
     "crates/policies/authorization",
     "crates/policies/aws",
@@ -141,6 +145,8 @@ agent-llm = { path = "crates/llm" }
 agent-log-store = { path = "crates/log-store" }
 agent-mcp-openapi = { path = "crates/mcp-openapi" }
 agent-model-catalog = { path = "crates/model-catalog" }
+agent-oauth = { path = "crates/oauth", default-features = false }
+agent-pii = { path = "crates/pii" }
 agent-policy = { path = "crates/policy-core" }
 agent-policy-api-key = { path = "crates/policies/api-key", default-features = false }
 agent-policy-authorization = { path = "crates/policies/authorization", default-features = false }

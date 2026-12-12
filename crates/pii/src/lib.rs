@@ -2,9 +2,9 @@
 
 use once_cell::sync::Lazy;
 
-use crate::llm::policy::pii::email_recognizer::EmailRecognizer;
-use crate::llm::policy::pii::phone_recognizer::PhoneRecognizer;
-use crate::llm::policy::pii::recognizer::Recognizer;
+use crate::email_recognizer::EmailRecognizer;
+use crate::phone_recognizer::PhoneRecognizer;
+use crate::recognizer::Recognizer;
 
 mod ca_sin_recognizer;
 mod credit_card_recognizer;

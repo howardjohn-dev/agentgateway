@@ -403,6 +403,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-oauth"
+version = "0.0.0"
+dependencies = [
+ "agent-core",
+ "agent-crypto",
+ "agent-policy-jwt-sign",
+ "agent-resources",
+ "agent-xds",
+ "anyhow",
+ "base64 0.23.1",
+ "pem 4.0.0",
+ "rstest",
+ "rustls",
+ "schemars 1.2.1",
+ "secrecy",
+ "serde",
+ "serde_with",
+ "tracing",
+ "url",
+ "uuid",
+ "x509-parser",
+]
+
+[[package]]
+name = "agent-pii"
+version = "0.0.0"
+dependencies = [
+ "once_cell",
+ "phonenumber",
+ "regex",
+]
+
+[[package]]
 name = "agent-policy"
 version = "0.0.0"
 dependencies = [
@@ -1012,6 +1045,8 @@ dependencies = [
  "agent-mcp-openapi",
  "agent-mcp-test",
  "agent-model-catalog",
+ "agent-oauth",
+ "agent-pii",
  "agent-policy",
  "agent-policy-api-key",
  "agent-policy-authorization",
@@ -1090,7 +1125,6 @@ dependencies = [
  "opentelemetry_sdk",
  "pem 4.0.0",
  "percent-encoding",
- "phonenumber",
  "pin-project-lite",
  "ppp",
  "pprof",

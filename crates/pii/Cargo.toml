@@ -1,0 +1,11 @@
+[package]
+name = "agent-pii"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[dependencies]
+once_cell.workspace = true
+phonenumber.workspace = true
+regex.workspace = true

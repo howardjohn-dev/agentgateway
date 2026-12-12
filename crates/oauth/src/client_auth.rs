@@ -9,12 +9,11 @@ use rustls::pki_types::pem::PemObject;
 use secrecy::{ExposeSecret, SecretString};
 use tracing::warn;
 
-use super::super::jws::{JwtSigningAlg, SigningKey, signing_alg_from_proto};
-use super::super::jwt_sign::{jwt_claim_times, unix_timestamp_now};
-use crate::http::oauth::{CLIENT_ASSERTION_TYPE_JWT_BEARER, encode_client_secret_basic};
-use crate::serdes::FileOrInline;
-use crate::types::proto::{ProtoError, agent as proto};
-use crate::{apply, schema_enum, ser_redact};
+use crate::{CLIENT_ASSERTION_TYPE_JWT_BEARER, encode_client_secret_basic};
+use agent_core::serdes::*;
+use agent_policy_jwt_sign::jws::{JwtSigningAlg, SigningKey, signing_alg_from_proto};
+use agent_policy_jwt_sign::{jwt_claim_times, unix_timestamp_now};
+use agent_xds::proto::{ProtoError, agent as proto};
 
 // Keep privateKeyJwt assertions short-lived to limit replay exposure while
 // allowing reasonable clock skew and token endpoint latency.
@@ -65,7 +64,7 @@ enum RawOAuthClientAuthConfig {
 
 #[derive(Clone, serde::Deserialize)]
 #[serde(transparent)]
-pub(super) struct RedactedCertificate(FileOrInline);
+pub struct RedactedCertificate(FileOrInline);
 
 impl fmt::Debug for RedactedCertificate {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -88,10 +87,10 @@ enum RawOAuthClientAuth {
 	ClientSecretBasic {
 		/// `client_id` parameter identifying the gateway at the authorization server.
 		client_id: String,
-		#[cfg_attr(feature = "schema", schemars(with = "crate::serdes::FileOrInline"))]
+		#[cfg_attr(feature = "schema", schemars(with = "FileOrInline"))]
 		#[serde(
 			rename = "clientSecret",
-			deserialize_with = "crate::serdes::deser_watched_secret"
+			deserialize_with = "agent_resources::serdes::deser_watched_secret"
 		)]
 		client_secret: SecretString,
 	},
@@ -100,14 +99,11 @@ enum RawOAuthClientAuth {
 	ClientSecretPost {
 		/// `client_id` parameter identifying the gateway at the authorization server.
 		client_id: String,
-		#[cfg_attr(
-			feature = "schema",
-			schemars(with = "Option<crate::serdes::FileOrInline>")
-		)]
+		#[cfg_attr(feature = "schema", schemars(with = "Option<FileOrInline>"))]
 		#[serde(
 			rename = "clientSecret",
 			default,
-			deserialize_with = "crate::serdes::deser_watched_secret_option"
+			deserialize_with = "agent_resources::serdes::deser_watched_secret_option"
 		)]
 		client_secret: Option<SecretString>,
 	},
@@ -117,16 +113,13 @@ enum RawOAuthClientAuth {
 		/// `client_id` parameter identifying the gateway at the authorization server.
 		client_id: String,
 		/// PEM-encoded private signing key (RSA or EC, matching `alg`).
-		#[cfg_attr(feature = "schema", schemars(with = "crate::serdes::FileOrInline"))]
-		#[serde(deserialize_with = "crate::serdes::deser_watched_secret")]
+		#[cfg_attr(feature = "schema", schemars(with = "FileOrInline"))]
+		#[serde(deserialize_with = "agent_resources::serdes::deser_watched_secret")]
 		signing_key: SecretString,
 		/// PEM-encoded X.509 certificate chain, leaf first. The leaf public key must
 		/// correspond to `signing_key` for token endpoints to validate assertions.
 		/// A mismatch or comparison failure is logged and does not prevent loading.
-		#[cfg_attr(
-			feature = "schema",
-			schemars(with = "Option<crate::serdes::FileOrInline>")
-		)]
+		#[cfg_attr(feature = "schema", schemars(with = "Option<FileOrInline>"))]
 		certificate: Option<RedactedCertificate>,
 		/// JWS certificate header emitted from `certificate`. Required when `certificate` is set.
 		certificate_header: Option<CertificateHeader>,
@@ -145,10 +138,10 @@ struct RawDefaultClientSecretBasicAuth {
 	/// `client_id` parameter identifying the gateway at the authorization server.
 	client_id: String,
 	/// OAuth 2.0 client secret sent via HTTP Basic auth to the authorization server.
-	#[cfg_attr(feature = "schema", schemars(with = "crate::serdes::FileOrInline"))]
+	#[cfg_attr(feature = "schema", schemars(with = "FileOrInline"))]
 	#[serde(
 		rename = "clientSecret",
-		deserialize_with = "crate::serdes::deser_watched_secret"
+		deserialize_with = "agent_resources::serdes::deser_watched_secret"
 	)]
 	client_secret: SecretString,
 }
@@ -260,38 +253,34 @@ impl fmt::Debug for PrivateKeyJwt {
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub(super) struct RawPrivateKeyJwt {
+pub struct RawPrivateKeyJwt {
 	/// PEM-encoded private signing key (RSA or EC, matching `alg`).
-	#[cfg_attr(feature = "schema", schemars(with = "crate::serdes::FileOrInline"))]
-	#[serde(deserialize_with = "crate::serdes::deser_watched_secret")]
-	pub(super) signing_key: SecretString,
+	#[cfg_attr(feature = "schema", schemars(with = "FileOrInline"))]
+	#[serde(deserialize_with = "agent_resources::serdes::deser_watched_secret")]
+	pub signing_key: SecretString,
 	/// PEM-encoded X.509 certificate chain, leaf first. The leaf public key must
 	/// correspond to `signing_key` for token endpoints to validate assertions.
 	/// A mismatch or comparison failure is logged and does not prevent loading.
-	#[cfg_attr(
-		feature = "schema",
-		schemars(with = "Option<crate::serdes::FileOrInline>")
-	)]
-	pub(super) certificate: Option<RedactedCertificate>,
+	#[cfg_attr(feature = "schema", schemars(with = "Option<FileOrInline>"))]
+	pub certificate: Option<RedactedCertificate>,
 	/// JWS certificate header emitted from `certificate`. Required when `certificate` is set.
-	pub(super) certificate_header: Option<CertificateHeader>,
+	pub certificate_header: Option<CertificateHeader>,
 	#[serde(default)]
-	pub(super) alg: JwtSigningAlg,
+	pub alg: JwtSigningAlg,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub(super) kid: Option<String>,
+	pub kid: Option<String>,
 	/// Audience for the client assertion. For OIDC, defaults to the provider's token endpoint URL
 	/// when omitted.
 	#[serde(default)]
-	pub(super) assertion_audience: Option<String>,
+	pub assertion_audience: Option<String>,
 }
 
 impl PrivateKeyJwt {
-	#[cfg(test)]
-	pub(crate) fn assertion_audience(&self) -> Option<&str> {
+	pub fn assertion_audience(&self) -> Option<&str> {
 		self.assertion_audience.as_deref()
 	}
 
-	pub(crate) fn default_assertion_audience(&mut self, default: String) {
+	pub fn default_assertion_audience(&mut self, default: String) {
 		self.assertion_audience.get_or_insert(default);
 	}
 }
@@ -344,8 +333,9 @@ fn load_certificate_headers(
 	certificate_header: CertificateHeader,
 	signing_key_pem: &str,
 ) -> Result<CertificateHeaders, String> {
-	let certificate_pem = crate::serdes::load_file_or_inline_during_parse(&certificate.0)
-		.map_err(|e| format!("failed to load oauth private_key_jwt certificate: {e}"))?;
+	let certificate_pem =
+		agent_resources::serdes::load_file_or_inline_during_parse(&certificate.0)
+			.map_err(|e| format!("failed to load oauth private_key_jwt certificate: {e}"))?;
 	let certificates = pem::parse_many(certificate_pem)
 		.map_err(|e| format!("failed to parse oauth private_key_jwt certificate: {e}"))?;
 	let leaf = certificates.first().ok_or_else(|| {
@@ -377,7 +367,7 @@ fn load_certificate_headers(
 		},
 		CertificateHeader::X5tS256 => CertificateHeaders {
 			x5c: None,
-			x5t_s256: Some(URL_SAFE_NO_PAD.encode(crate::crypto::digest::sha256(leaf.contents()))),
+			x5t_s256: Some(URL_SAFE_NO_PAD.encode(agent_crypto::digest::sha256(leaf.contents()))),
 		},
 	})
 }
@@ -386,10 +376,10 @@ fn warn_if_certificate_key_mismatch(signing_key_pem: &str, leaf_certificate_der:
 	match certificate_key_matches(signing_key_pem, leaf_certificate_der) {
 		Ok(true) => {},
 		Ok(false) => {
-			warn!("oauth private_key_jwt certificate public key does not match signing_key");
+			warn!(target: "agentgateway::http::auth::oauth::client_auth", "oauth private_key_jwt certificate public key does not match signing_key");
 		},
 		Err(error) => {
-			warn!(%error, "unable to compare oauth private_key_jwt certificate public key with signing_key");
+			warn!(target: "agentgateway::http::auth::oauth::client_auth", %error, "unable to compare oauth private_key_jwt certificate public key with signing_key");
 		},
 	}
 }
@@ -401,8 +391,8 @@ fn certificate_key_matches(
 	let signing_key = PrivateKeyDer::from_pem_slice(signing_key_pem.as_bytes()).map_err(|e| {
 		format!("failed to validate oauth private_key_jwt signing_key against certificate: {e}")
 	})?;
-	let provider = crate::transport::tls::provider();
-	let signing_key = crate::crypto::tls::key_provider(&provider)
+	let provider = agent_crypto::tls::provider();
+	let signing_key = agent_crypto::tls::key_provider(&provider)
 		.load_private_key(signing_key)
 		.map_err(|e| {
 			format!("failed to validate oauth private_key_jwt signing_key against certificate: {e}")
@@ -421,7 +411,7 @@ impl OAuthClientAuth {
 		Self { client_id, method }
 	}
 
-	pub(super) fn validate_load(&self) -> Result<(), String> {
+	pub fn validate_load(&self) -> Result<(), String> {
 		if self.client_id.is_empty() {
 			return Err("oauth client_id must not be empty".into());
 		}
@@ -551,7 +541,7 @@ fn certificate_header_from_proto(header: i32) -> Result<Option<CertificateHeader
 	}
 }
 
-pub(super) fn sign_client_assertion(
+pub fn sign_client_assertion(
 	client_id: &str,
 	private_key: &PrivateKeyJwt,
 ) -> anyhow::Result<String> {
@@ -593,7 +583,7 @@ pub(super) fn sign_client_assertion(
 }
 
 /// How a client authenticates one token endpoint request (RFC 6749 §2.3).
-pub(crate) struct TokenEndpointCredentials {
+pub struct TokenEndpointCredentials {
 	/// Base64 `client_id:client_secret` for an `Authorization: Basic` header.
 	pub basic_auth: Option<String>,
 	/// Parameters to add to the token request form body.
@@ -603,7 +593,7 @@ pub(crate) struct TokenEndpointCredentials {
 impl OAuthClientAuth {
 	/// Builds the credentials for one token endpoint request. A `privateKeyJwt` assertion is
 	/// signed fresh on every call.
-	pub(crate) fn token_endpoint_credentials(&self) -> anyhow::Result<TokenEndpointCredentials> {
+	pub fn token_endpoint_credentials(&self) -> anyhow::Result<TokenEndpointCredentials> {
 		let mut credentials = TokenEndpointCredentials {
 			basic_auth: None,
 			form: Vec::new(),

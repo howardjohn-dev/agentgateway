@@ -1,8 +1,8 @@
-use crate::llm::policy::pii::email_recognizer::EmailRecognizer;
-use crate::llm::policy::pii::phone_recognizer::PhoneRecognizer;
-use crate::llm::policy::pii::recognizer::Recognizer;
-use crate::llm::policy::pii::url_recognizer::UrlRecognizer;
-use crate::llm::policy::pii::{recognizer_result, *};
+use crate::email_recognizer::EmailRecognizer;
+use crate::phone_recognizer::PhoneRecognizer;
+use crate::recognizer::Recognizer;
+use crate::url_recognizer::UrlRecognizer;
+use crate::{recognizer_result, *};
 
 #[test]
 fn test_recognize() {

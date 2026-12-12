@@ -32,7 +32,7 @@ pub mod ext_proc;
 #[cfg(any(test, feature = "internal_benches"))]
 #[path = "normalize_tests.rs"]
 mod normalize_tests;
-pub(crate) mod oauth;
+pub(crate) use agent_oauth as oauth;
 pub mod oidc;
 pub use agent_policy_health::outlierdetection;
 pub mod remoteratelimit;

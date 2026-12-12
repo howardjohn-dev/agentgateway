@@ -27,7 +27,7 @@ use crate::types::proto::{ProtoError, agent as proto};
 use crate::{apply, cel, schema_enum};
 
 mod cache;
-pub(crate) mod client_auth;
+pub(crate) use agent_oauth::client_auth;
 mod client_credentials;
 mod cross_app_access;
 mod transport;

@@ -1,23 +1,28 @@
+//! OAuth metadata, client authentication and token endpoint helpers.
+
 use std::io::Write;
 
 use base64::prelude::BASE64_STANDARD;
 use base64::write::EncoderStringWriter;
 use secrecy::{ExposeSecret, SecretString};
 
-use crate::{apply, schema};
+use agent_core::serdes::*;
 
-pub(crate) const GRANT_TYPE_TOKEN_EXCHANGE: &str =
-	"urn:ietf:params:oauth:grant-type:token-exchange";
-pub(crate) const GRANT_TYPE_JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
-pub(crate) const GRANT_TYPE_CLIENT_CREDENTIALS: &str = "client_credentials";
+define_schema_aliases!();
 
-pub(crate) const CLIENT_ASSERTION_TYPE_JWT_BEARER: &str =
+pub mod client_auth;
+
+pub const GRANT_TYPE_TOKEN_EXCHANGE: &str = "urn:ietf:params:oauth:grant-type:token-exchange";
+pub const GRANT_TYPE_JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
+pub const GRANT_TYPE_CLIENT_CREDENTIALS: &str = "client_credentials";
+
+pub const CLIENT_ASSERTION_TYPE_JWT_BEARER: &str =
 	"urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
-pub(crate) const TOKEN_TYPE_ACCESS: &str = "urn:ietf:params:oauth:token-type:access_token";
-pub(crate) const TOKEN_TYPE_ID: &str = "urn:ietf:params:oauth:token-type:id_token";
-pub(crate) const TOKEN_TYPE_ID_JAG: &str = "urn:ietf:params:oauth:token-type:id-jag";
-pub(crate) const TOKEN_TYPE_JWT: &str = "urn:ietf:params:oauth:token-type:jwt";
+pub const TOKEN_TYPE_ACCESS: &str = "urn:ietf:params:oauth:token-type:access_token";
+pub const TOKEN_TYPE_ID: &str = "urn:ietf:params:oauth:token-type:id_token";
+pub const TOKEN_TYPE_ID_JAG: &str = "urn:ietf:params:oauth:token-type:id-jag";
+pub const TOKEN_TYPE_JWT: &str = "urn:ietf:params:oauth:token-type:jwt";
 
 #[apply(schema!)]
 #[derive(Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -38,14 +43,14 @@ impl TokenEndpointAuth {
 	}
 }
 
-pub(crate) fn openid_configuration_metadata_url(issuer: &str) -> String {
+pub fn openid_configuration_metadata_url(issuer: &str) -> String {
 	format!(
 		"{}/.well-known/openid-configuration",
 		issuer.trim_end_matches('/')
 	)
 }
 
-pub(crate) fn authorization_server_metadata_url(issuer: &str) -> String {
+pub fn authorization_server_metadata_url(issuer: &str) -> String {
 	match url::Url::parse(issuer) {
 		Ok(parsed) => {
 			let origin = parsed.origin().ascii_serialization();
@@ -71,14 +76,14 @@ pub(crate) fn authorization_server_metadata_url(issuer: &str) -> String {
 /// configured as the issuer; the interactive OAuth endpoints always live on the login host
 /// under `oauth2/v2.0`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct EntraEndpoints {
+pub struct EntraEndpoints {
 	pub openid_configuration: String,
 	pub authorization_endpoint: String,
 	pub token_endpoint: String,
 	pub jwks_uri: String,
 }
 
-pub(crate) fn entra_endpoints(issuer: &str) -> Result<EntraEndpoints, String> {
+pub fn entra_endpoints(issuer: &str) -> Result<EntraEndpoints, String> {
 	let parsed =
 		url::Url::parse(issuer).map_err(|e| format!("invalid Entra issuer URL {issuer:?}: {e}"))?;
 	let host = parsed
@@ -106,7 +111,7 @@ pub(crate) fn entra_endpoints(issuer: &str) -> Result<EntraEndpoints, String> {
 	})
 }
 
-pub(crate) fn parse_token_endpoint_auth_methods(
+pub fn parse_token_endpoint_auth_methods(
 	methods: Option<Vec<String>>,
 ) -> Result<TokenEndpointAuth, String> {
 	let methods = methods.unwrap_or_else(|| vec!["client_secret_basic".into()]);
@@ -120,7 +125,7 @@ pub(crate) fn parse_token_endpoint_auth_methods(
 }
 
 /// build `base64(urlencode(client_id) + ":" + urlencode(client_secret))` credential
-pub(crate) fn encode_client_secret_basic(client_id: &str, client_secret: &SecretString) -> String {
+pub fn encode_client_secret_basic(client_id: &str, client_secret: &SecretString) -> String {
 	use url::form_urlencoded::byte_serialize;
 	let mut encoded = EncoderStringWriter::new(&BASE64_STANDARD);
 	for p in byte_serialize(client_id.as_bytes()) {
@@ -133,7 +138,7 @@ pub(crate) fn encode_client_secret_basic(client_id: &str, client_secret: &Secret
 	encoded.into_inner()
 }
 
-pub(crate) fn format_token_endpoint_error_body(body: &[u8], limit: usize) -> String {
+pub fn format_token_endpoint_error_body(body: &[u8], limit: usize) -> String {
 	let mut out = String::with_capacity(body.len().min(limit));
 	let mut truncated = false;
 	for ch in String::from_utf8_lossy(body).chars() {

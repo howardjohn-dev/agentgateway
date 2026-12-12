@@ -16,6 +16,7 @@ crypto-aws-lc = [
     "agent-cel-runtime/crypto-aws-lc",
     "agent-credentials/crypto-aws-lc",
     "agent-crypto/crypto-aws-lc",
+    "agent-oauth/crypto-aws-lc",
     "agent-policy-api-key/crypto-aws-lc",
     "agent-policy-authorization/crypto-aws-lc",
     "agent-policy-aws/crypto-aws-lc",
@@ -38,6 +39,7 @@ crypto-symcrypt = [
     "agent-cel-runtime/crypto-symcrypt",
     "agent-credentials/crypto-symcrypt",
     "agent-crypto/crypto-symcrypt",
+    "agent-oauth/crypto-symcrypt",
     "agent-policy-api-key/crypto-symcrypt",
     "agent-policy-authorization/crypto-symcrypt",
     "agent-policy-aws/crypto-symcrypt",
@@ -58,6 +60,7 @@ fips = [
     "agent-cel-runtime/fips",
     "agent-credentials/fips",
     "agent-crypto/fips",
+    "agent-oauth/fips",
     "agent-policy-api-key/fips",
     "agent-policy-authorization/fips",
     "agent-policy-aws/fips",
@@ -84,6 +87,7 @@ schema = [
     "agent-discovery/schema",
     "agent-llm/schema",
     "agent-model-catalog/schema",
+    "agent-oauth/schema",
     "agent-policy-api-key/schema",
     "agent-policy-authorization/schema",
     "agent-policy-aws/schema",
@@ -121,6 +125,8 @@ internal_benches = [
 assert_size_runtime = ["agent-core/assert_size_runtime"]
 
 [dependencies]
+agent-oauth.workspace = true
+agent-pii.workspace = true
 agent-policy-jwt-sign.workspace = true
 agent-policy-gcp.workspace = true
 agent-policy-azure.workspace = true
@@ -211,7 +217,6 @@ opentelemetry.workspace = true
 opentelemetry_sdk.workspace = true
 pem.workspace = true
 percent-encoding.workspace = true
-phonenumber.workspace = true
 pin-project-lite.workspace = true
 ppp.workspace = true
 prometheus-client.workspace = true

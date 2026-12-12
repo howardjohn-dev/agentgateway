@@ -87,7 +87,7 @@ mod azure_content_safety;
 mod bedrock_guardrails;
 mod google_model_armor;
 mod moderation;
-mod pii;
+use agent_pii as pii;
 pub mod streaming_guardrails;
 #[cfg(test)]
 #[path = "tests.rs"]
