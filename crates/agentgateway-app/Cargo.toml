@@ -17,16 +17,16 @@ test = false
 # Jemalloc has been found to have the highest throughput and best ability to return memory to the system
 # This comes at the small cost of a few mb memory overhead relative to others (most notable in an empty setup).
 default = ["jemalloc", "mimalloc", "crypto-aws-lc"]
-jemalloc = ["dep:tikv-jemallocator", "agentgateway/jemalloc"]
-mimalloc = ["agentgateway/mimalloc"]
+jemalloc = ["dep:tikv-jemallocator"]
+mimalloc = ["pprof-alloc/allocator-mimalloc"]
 # Crypto provider passthroughs. A provider must be selected; `crypto-aws-lc` is the default.
 # Builds that pass `--no-default-features` (e.g. arm64 musl, which drops jemalloc) MUST re-add
 # a `crypto-*` backend, otherwise the agentgateway crypto code will fail to compile. `fips`
 # modifies the selected backend and currently supports AWS-LC.
-crypto-aws-lc = ["agentgateway/crypto-aws-lc"]
-fips = ["agentgateway/fips"]
-crypto-symcrypt = ["agentgateway/crypto-symcrypt"]
-schema = ["agentgateway/schema"]
+crypto-aws-lc = ["agentgateway-server/crypto-aws-lc"]
+fips = ["agentgateway-server/fips"]
+crypto-symcrypt = ["agentgateway-server/crypto-symcrypt"]
+schema = ["agentgateway-server/schema"]
 # Require the UI assets in ui/dist. Without this, they are embedded only if present.
 ui = []
 
@@ -34,6 +34,7 @@ ui = []
 pprof-alloc.workspace = true
 agent-core.workspace = true
 agentgateway = { path = "../agentgateway", default-features = false }
+agentgateway-server = { path = "../agentgateway-server", default-features = false }
 anyhow.workspace = true
 clap.workspace = true
 fs-err = { workspace = true, features = ["tokio"] }
@@ -44,6 +45,9 @@ tracing.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tikv-jemallocator = { workspace = true, optional = true }
+
+[target.'cfg(all(target_os = "linux", not(all(target_env = "musl", target_arch = "aarch64"))))'.dependencies]
+pprof-alloc = { workspace = true, features = ["allocator-jemalloc"] }
 
 [lints.clippy]
 # This rule makes code more confusing

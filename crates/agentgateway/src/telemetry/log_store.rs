@@ -937,7 +937,7 @@ pub(crate) fn limit(limit: Option<i64>) -> i64 {
 	limit.unwrap_or(100).clamp(1, 500)
 }
 
-pub(crate) fn encode_cursor(completed_at: DateTime<Utc>, id: &str) -> String {
+pub fn encode_cursor(completed_at: DateTime<Utc>, id: &str) -> String {
 	format!("{}|{}", completed_at.to_rfc3339(), id)
 }
 

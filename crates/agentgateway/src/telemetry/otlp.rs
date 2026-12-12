@@ -204,7 +204,7 @@ static EXPORTERS: Mutex<Vec<tokio::task::JoinHandle<()>>> = Mutex::new(Vec::new(
 
 /// Waits up to `timeout` for every export loop to finish. Loops finish once their processor is
 /// shut down or dropped and their queue is sent.
-pub(crate) async fn wait_exporters(timeout: Duration) {
+pub async fn wait_exporters(timeout: Duration) {
 	let tasks = std::mem::take(&mut *EXPORTERS.lock().expect("mutex poisoned"));
 	let _ = tokio::time::timeout(timeout, futures_util::future::join_all(tasks)).await;
 }

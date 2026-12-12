@@ -1,0 +1,116 @@
+[package]
+name = "agentgateway-server"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[features]
+default = ["crypto-aws-lc"]
+crypto-aws-lc = ["agentgateway/crypto-aws-lc"]
+crypto-symcrypt = ["agentgateway/crypto-symcrypt"]
+fips = ["agentgateway/fips"]
+schema = ["dep:schemars", "agentgateway/schema"]
+
+[dependencies]
+agent-core.workspace = true
+agent-hbone.workspace = true
+agent-http.workspace = true
+agent-xds.workspace = true
+agentgateway = { path = "../agentgateway", default-features = false }
+anyhow.workspace = true
+axum.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+fs-err.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+http.workspace = true
+hyper.workspace = true
+include_dir.workspace = true
+indexmap.workspace = true
+itertools.workspace = true
+pprof-alloc.workspace = true
+prometheus-client.workspace = true
+protos.workspace = true
+schemars = { workspace = true, optional = true }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+shellexpand.workspace = true
+sqlx.workspace = true
+sqlx-macros.workspace = true
+thiserror.workspace = true
+tokio-stream.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tower-serve-static.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+uuid.workspace = true
+yaml-serde-edit.workspace = true
+
+# pprof's "frame-pointer" unwinder only compiles on these arches; elsewhere
+# (e.g. s390x) it must be left off, and pprof falls back to its default unwinder.
+[target.'cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "riscv64", target_arch = "loongarch64")))'.dependencies]
+pprof = { workspace = true, features = ["frame-pointer"] }
+
+[target.'cfg(all(target_os = "linux", not(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "riscv64", target_arch = "loongarch64"))))'.dependencies]
+pprof.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tokio = { workspace = true, features = ["taskdump"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+tokio.workspace = true
+
+[dev-dependencies]
+agentgateway = { path = "../agentgateway", default-features = false, features = ["test-helpers"] }
+agent-pool.workspace = true
+assert_matches.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+cookie.workspace = true
+futures.workspace = true
+h2.workspace = true
+headers.workspace = true
+hickory-resolver.workspace = true
+http-body.workspace = true
+http-body-util.workspace = true
+hyper-util.workspace = true
+insta.workspace = true
+jsonwebtoken.workspace = true
+multer.workspace = true
+opentelemetry-proto.workspace = true
+pem.workspace = true
+ppp.workspace = true
+prost.workspace = true
+prost-types.workspace = true
+rand.workspace = true
+rcgen.workspace = true
+reqwest.workspace = true
+rstest.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+serde_norway.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tokio-rustls.workspace = true
+tokio-util.workspace = true
+tonic.workspace = true
+tonic-types.workspace = true
+wiremock.workspace = true
+
+[lints.clippy]
+# This rule makes code more confusing
+assigning_clones = "allow"
+# This doesn't understand `strng` which we use everywhere
+borrow_interior_mutable_const = "allow"
+declare_interior_mutable_const = "allow"
+
+[lints.rust]
+linker_messages = "allow"
+# This rule makes code more confusing
+mismatched_lifetime_syntaxes = "allow"

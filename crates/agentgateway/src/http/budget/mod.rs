@@ -278,7 +278,7 @@ pub struct BudgetPolicy {
 }
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct BudgetRegistration(HashMap<String, BudgetDefinition>);
+pub struct BudgetRegistration(HashMap<String, BudgetDefinition>);
 
 /// Deferred charge captured while applying the budget policy and settled once LLM response usage
 /// and cost are available.
@@ -336,7 +336,7 @@ const UNBOUNDED_WINDOW: Duration =
 impl BudgetPolicy {
 	/// Creates a policy used while normalizing a candidate local configuration. It shares the live
 	/// counters and database handles, but records definitions separately until the candidate wins.
-	pub(crate) fn registration_policy(&self) -> Self {
+	pub fn registration_policy(&self) -> Self {
 		Self {
 			counters: self.counters.clone(),
 			database: self.database.clone(),
@@ -345,7 +345,7 @@ impl BudgetPolicy {
 		}
 	}
 
-	pub(crate) fn registration(&self) -> BudgetRegistration {
+	pub fn registration(&self) -> BudgetRegistration {
 		BudgetRegistration(
 			self
 				.registration
@@ -359,7 +359,7 @@ impl BudgetPolicy {
 
 	/// Replaces the complete configured definition set after a local configuration reload succeeds.
 	/// Counters without a definition are retained so persisted usage can be reattached later.
-	pub(crate) fn apply_registration(&self, registration: BudgetRegistration) -> anyhow::Result<()> {
+	pub fn apply_registration(&self, registration: BudgetRegistration) -> anyhow::Result<()> {
 		let now = Utc::now();
 		for (budget_id, definition) in &registration.0 {
 			self.configure_counter(budget_id, definition, now)?;

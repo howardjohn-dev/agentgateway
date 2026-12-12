@@ -1106,25 +1106,16 @@ impl TestBind {
 		p: serde_json::Value,
 		port: Option<u16>,
 	) {
-		let cfg = serde_json::json!({
-			"frontendPolicies": p,
-		});
 		let resources = crate::resource_manager::ResourceFetcher::direct(self.pi.upstream.clone());
-		let normalized = local::NormalizedLocalConfig::from(
-			self.pi.cfg.as_ref(),
-			&resources,
-			self.pi.cfg.gateway(),
-			&serde_json::to_string(&cfg).unwrap(),
-		)
-		.await
-		.unwrap();
-		self
-			.pi
-			.cfg
-			.budget_policy
-			.apply_registration(normalized.budget_registration.clone())
+		let expanded = local::expand_env(&p.to_string()).unwrap();
+		let mut frontend =
+			crate::resource_manager::with_parse_fetcher(&resources, || crate::yaml::from_str(&expanded))
+				.unwrap();
+		local::merge_deprecated_frontend_policies(&self.pi.cfg, &mut frontend).unwrap();
+		let policies = local::split_frontend_policies(self.pi.cfg.gateway(), frontend)
+			.await
 			.unwrap();
-		for mut v in normalized.policies.into_iter() {
+		for mut v in policies {
 			if let PolicyTarget::Gateway(target) = &mut v.target {
 				target.port = port;
 			}

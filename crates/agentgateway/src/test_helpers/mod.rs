@@ -11,6 +11,7 @@ pub mod oteltracemock;
 mod policy;
 pub mod proxymock;
 pub mod ratelimitmock;
+pub mod shared_ca;
 pub use common::MockInstance;
 #[cfg(test)]
 pub(crate) use common::spawn_service;

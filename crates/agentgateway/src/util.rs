@@ -48,8 +48,8 @@ impl WatchFilesOptions {
 		self
 	}
 
-	#[cfg(test)]
-	pub(crate) fn debounce(mut self, duration: Duration) -> Self {
+	#[cfg(any(test, feature = "test-helpers"))]
+	pub fn debounce(mut self, duration: Duration) -> Self {
 		self.debounce = Some(duration);
 		self
 	}

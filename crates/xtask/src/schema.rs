@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::io::Write;
 
 use agentgateway::cel;
-use agentgateway::config_store::ConfigResourceKind;
+use agentgateway_server::config_store::ConfigResourceKind;
 use anyhow::{Context, Result, bail};
 use schemars::JsonSchema;
 use serde_json::{Value, json};
@@ -29,7 +29,7 @@ pub fn generate_schema() -> Result<()> {
 
 	let xtask_path = std::env::var("CARGO_MANIFEST_DIR")?;
 	let (config_json, resources_md) =
-		add_resources(&make::<agentgateway::types::local::LocalConfig>(false)?)?;
+		add_resources(&make::<agentgateway_server::local::LocalConfig>(false)?)?;
 	let schemas = vec![
 		SchemaDoc {
 			name: "Configuration File",

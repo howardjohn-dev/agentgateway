@@ -319,7 +319,7 @@ pub struct PromptGuard {
 }
 
 impl PromptGuard {
-	pub(crate) fn validate(&self) -> Result<(), String> {
+	pub fn validate(&self) -> Result<(), String> {
 		for guard in &self.request {
 			guard.validate_scope()?;
 			guard.kind.validate()?;
@@ -357,7 +357,7 @@ impl PromptGuardStreamingMode {
 		*self == Self::Disabled
 	}
 
-	pub(crate) fn is_enabled(&self) -> bool {
+	pub fn is_enabled(&self) -> bool {
 		*self == Self::Enabled
 	}
 }

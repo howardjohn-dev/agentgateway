@@ -10,10 +10,11 @@ pub(crate) fn execute(args: ImportArgs) -> anyhow::Result<()> {
 
 fn import_file(path: PathBuf, output: Option<PathBuf>, source: &str) -> anyhow::Result<()> {
 	let contents = read_input(&path)?;
-	let options = agentgateway::import::ImportOptions {
+	let options = agentgateway_server::import::ImportOptions {
 		database_url: import_database_url(output.as_deref()),
 	};
-	let result = agentgateway::import::import_config_with_options(source, &contents, &options)?;
+	let result =
+		agentgateway_server::import::import_config_with_options(source, &contents, &options)?;
 	let imported = agentgateway::yaml::to_string(&result.config)?;
 	for finding in result.findings {
 		eprintln!(

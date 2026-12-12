@@ -25,17 +25,14 @@ use crate::types::discovery::Identity;
 
 pub mod a2a;
 pub mod agentcore;
-pub mod app;
 pub mod aws;
 pub mod cel;
 pub mod client;
 pub mod config;
-pub mod config_store;
 pub mod control;
 pub mod crypto;
 pub mod database;
 pub mod http;
-pub mod import;
 pub mod json;
 pub mod llm;
 pub mod management;
@@ -44,13 +41,12 @@ pub mod parse;
 pub mod proxy;
 pub mod resource_manager;
 pub mod serdes;
-pub mod state_manager;
 pub mod store;
 pub mod telemetry;
+#[cfg(any(test, feature = "test-helpers"))]
 pub mod test_helpers;
 pub mod transport;
 pub mod types;
-mod ui;
 pub mod util;
 
 use control::caclient;
@@ -855,11 +851,11 @@ impl ConfigReloadStatus {
 		self.last_error.read().unwrap().clone()
 	}
 
-	fn record_success(&self) {
+	pub fn record_success(&self) {
 		*self.last_error.write().unwrap() = None;
 	}
 
-	fn record_failure(&self, error: String) {
+	pub fn record_failure(&self, error: String) {
 		*self.last_error.write().unwrap() = Some(error);
 	}
 }
@@ -1002,7 +998,7 @@ impl ProxyInputs {
 	/// Create a new `ProxyInputs` for embedding agentgateway as a library.
 	///
 	/// This constructor is intended for use cases where the gateway is embedded
-	/// directly into another application, bypassing [`app::run`] which creates
+	/// directly into another application, bypassing `agentgateway_server::app::run` which creates
 	/// its own admin servers, signal handlers, and XDS state management.
 	#[allow(clippy::too_many_arguments)]
 	pub fn new(

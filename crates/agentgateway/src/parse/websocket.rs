@@ -2,16 +2,15 @@ use std::io::{Error, IoSlice};
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
 
-use async_openai::types::realtime::{
-	RealtimeClientEvent, RealtimeResponseUsage, RealtimeServerEvent, UserMessageContent,
-};
+use agent_llm::parse::realtime::{self, ServerEvent};
+use async_openai::types::realtime::RealtimeResponseUsage;
 use bytes::{Bytes, BytesMut};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use websocket_sans_io::{FrameInfo, Opcode, WebsocketFrameEncoder, WebsocketFrameEvent};
 
+use crate::llm::LLMInfo;
 use crate::llm::policy::PromptGuard;
-use crate::llm::{LLMInfo, LLMResponse, TokenGapSummary};
 use crate::proxy::httpproxy::PolicyClient;
 use crate::telemetry::log::AsyncLog;
 
@@ -46,42 +45,7 @@ impl<IO> Parser<IO> {
 				// TODO: do we need to parse the request side to get the request model?
 				// it seems like we get an event from the server with the same thing.
 				// also, the model can change... so what do we report??
-				self.log.non_atomic_mutate(|r| {
-					r.response = LLMResponse {
-						cache_creation_1h_input_tokens: None,
-						cache_creation_12h_input_tokens: None,
-						usage_lines: Vec::new(),
-						input_tokens: Some(usage.input_tokens as u64),
-						input_image_tokens: None,
-						input_text_tokens: None,
-						input_audio_tokens: None,
-						output_tokens: Some(usage.output_tokens as u64),
-						output_image_tokens: None,
-						output_text_tokens: None,
-						output_audio_tokens: None,
-						total_tokens: Some(usage.total_tokens as u64),
-						service_tier: None,
-						provider_model: None,
-						served_model: None,
-						response_id: None,
-						finish_reasons: None,
-						completion: None,
-						output_messages: None,
-						first_token: None,
-						last_token_at: None,
-						inter_chunk_latencies: TokenGapSummary::default(),
-						count_tokens: None,
-						pages: None,
-						audio_seconds: None,
-						reasoning_tokens: None,
-						cache_creation_input_tokens: None,
-						cached_input_tokens: usage
-							.input_token_details
-							.as_ref()
-							.and_then(|d| d.cached_tokens)
-							.map(|x| x as u64),
-					}
-				});
+				self.log.non_atomic_mutate(|r| r.response = usage.into());
 			}
 		}
 	}
@@ -391,38 +355,20 @@ pub async fn guarded_realtime_proxy<C, S>(
 				for frame in accum.drain_frames()? {
 					match frame {
 						WsCompletedFrame::Text { raw, payload } => {
-							if let Ok(text) = std::str::from_utf8(&payload)
-								&& let Ok(RealtimeClientEvent::ConversationItemCreate(create)) =
-									serde_json::from_str::<RealtimeClientEvent>(text)
+							if let Some(input_text) = realtime::user_text(&payload)
+								&& let Some(blocked_body) = guard
+									.apply_realtime_request_guards(
+										input_text.trim(),
+										&policy_client,
+										original.as_deref(),
+										Some(&request_guardrail_log),
+									)
+									.await
 							{
-								let mut input_text = String::new();
-								if let async_openai::types::realtime::RealtimeConversationItem::Message(
-									async_openai::types::realtime::RealtimeConversationItemMessage::User(user_msg),
-								) = &create.item
-								{
-									for content in &user_msg.content {
-										if let UserMessageContent::InputText(t) = content {
-											input_text.push_str(&t.text);
-											input_text.push(' ');
-										}
-									}
-								}
-
-								if !input_text.is_empty()
-									&& let Some(blocked_body) = guard
-										.apply_realtime_request_guards(
-											input_text.trim(),
-											&policy_client,
-											original.as_deref(),
-											Some(&request_guardrail_log),
-										)
-										.await
-								{
-									let _ = client_tx_err
-										.send(guardrail_blocked_ws_event_bytes(blocked_body))
-										.await;
-									continue;
-								}
+								let _ = client_tx_err
+									.send(guardrail_blocked_ws_event_bytes(blocked_body))
+									.await;
+								continue;
 							}
 							let _ = server_tx.send(raw).await;
 						},
@@ -462,16 +408,12 @@ pub async fn guarded_realtime_proxy<C, S>(
 				for frame in accum.drain_frames()? {
 					match frame {
 						WsCompletedFrame::Text { raw, payload } => {
-							let event = std::str::from_utf8(&payload)
-								.ok()
-								.and_then(|s| serde_json::from_str::<RealtimeServerEvent>(s).ok());
-
-							match event {
-								Some(RealtimeServerEvent::ResponseOutputTextDelta(ref delta_event)) => {
+							match realtime::server_event(&payload) {
+								Some(ServerEvent::TextDelta(delta)) => {
 									if response_blocked {
 										continue;
 									}
-									pending_text.push_str(&delta_event.delta);
+									pending_text.push_str(&delta);
 									delta_hold.push(raw);
 
 									if pending_text.len() >= DEFAULT_EVAL_THRESHOLD {
@@ -499,7 +441,7 @@ pub async fn guarded_realtime_proxy<C, S>(
 										}
 									}
 								},
-								Some(RealtimeServerEvent::ResponseOutputTextDone(_)) => {
+								Some(ServerEvent::TextDone) => {
 									if response_blocked {
 										response_blocked = false;
 										overlap_tail.clear();
@@ -532,49 +474,11 @@ pub async fn guarded_realtime_proxy<C, S>(
 										let _ = client_tx.send(raw).await;
 									}
 								},
-								Some(RealtimeServerEvent::ResponseDone(ref done_event)) => {
-									if let Some(usage) = done_event.response.usage.as_ref() {
-										let usage_clone = usage.clone();
-										log_clone.non_atomic_mutate(|r| {
-											r.response = LLMResponse {
-												cache_creation_1h_input_tokens: None,
-												cache_creation_12h_input_tokens: None,
-												usage_lines: Vec::new(),
-												input_tokens: Some(usage_clone.input_tokens as u64),
-												input_image_tokens: None,
-												input_text_tokens: None,
-												input_audio_tokens: None,
-												output_tokens: Some(usage_clone.output_tokens as u64),
-												output_image_tokens: None,
-												output_text_tokens: None,
-												output_audio_tokens: None,
-												total_tokens: Some(usage_clone.total_tokens as u64),
-												service_tier: None,
-												provider_model: None,
-												served_model: None,
-												response_id: None,
-												finish_reasons: None,
-												completion: None,
-												output_messages: None,
-												first_token: None,
-												last_token_at: None,
-												inter_chunk_latencies: TokenGapSummary::default(),
-												count_tokens: None,
-												pages: None,
-												audio_seconds: None,
-												reasoning_tokens: None,
-												cache_creation_input_tokens: None,
-												cached_input_tokens: usage_clone
-													.input_token_details
-													.as_ref()
-													.and_then(|d| d.cached_tokens)
-													.map(|x| x as u64),
-											}
-										});
-									}
+								Some(ServerEvent::Usage(usage)) => {
+									log_clone.non_atomic_mutate(|r| r.response = usage.into());
 									let _ = client_tx.send(raw).await;
 								},
-								_ => {
+								None => {
 									let _ = client_tx.send(raw).await;
 								},
 							}

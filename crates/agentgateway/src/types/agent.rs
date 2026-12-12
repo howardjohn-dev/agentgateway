@@ -44,6 +44,10 @@ use crate::types::local::{InternalBackend, SimpleLocalBackend, TargetOrUri};
 use crate::types::{agent, backend, frontend};
 use crate::{apply, *};
 
+/// Set by the gateway route the UI is attached to, from `ui.basePath`.
+#[derive(Clone)]
+pub struct UiBasePath(pub agent_core::strng::Strng);
+
 #[apply(schema_ser_schema!)]
 #[derive(Eq, PartialEq)]
 pub struct Bind {
@@ -2339,7 +2343,7 @@ pub struct OpenAPITarget {
 	pub backend: SimpleBackendReference,
 	#[serde(skip_serializing)]
 	#[cfg_attr(feature = "schema", schemars(with = "serde_json::value::RawValue"))]
-	pub(crate) tools: crate::mcp::OpenAPITools,
+	pub(crate) tools: agent_mcp_openapi::OpenAPITools,
 	/// Path prepended to each operation path.
 	pub prefix: String,
 }

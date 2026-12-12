@@ -192,7 +192,7 @@ pub(super) fn build_dynamic_ca_server_config(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn build_dynamic_ca_tls_config_with_profile(
+pub fn build_dynamic_ca_tls_config_with_profile(
 	ca_cert_pem: Vec<u8>,
 	ca_key_pem: Vec<u8>,
 	default_alpns: Vec<Vec<u8>>,

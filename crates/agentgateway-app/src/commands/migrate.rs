@@ -9,7 +9,7 @@ pub(crate) fn execute(args: MigrateArgs) -> anyhow::Result<()> {
 
 fn migrate_file(path: PathBuf) -> anyhow::Result<()> {
 	let contents = fs_err::read_to_string(&path)?;
-	let migrated = agentgateway::types::local::migrate_deprecated_local_config(&contents)?;
+	let migrated = agentgateway_server::local::migrate_deprecated_local_config(&contents)?;
 	fs_err::write(&path, migrated)?;
 	println!("Migrated config: {}", path.display());
 	Ok(())

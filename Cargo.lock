@@ -165,6 +165,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-mcp-openapi"
+version = "0.0.0"
+dependencies = [
+ "agent-core",
+ "anyhow",
+ "openapiv3",
+ "rmcp 3.9.0",
+ "rstest",
+ "serde",
+ "serde_json",
+ "stacker",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
+name = "agent-mcp-test"
+version = "0.0.0"
+dependencies = [
+ "agent-core",
+ "axum",
+ "http",
+ "reqwest 0.12.28",
+ "reqwest 0.13.5",
+ "rmcp 0.10.0",
+ "rmcp 3.9.0",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "agent-policy"
 version = "0.0.0"
 dependencies = [
@@ -256,6 +290,8 @@ dependencies = [
  "agent-hbone",
  "agent-http",
  "agent-llm",
+ "agent-mcp-openapi",
+ "agent-mcp-test",
  "agent-policy",
  "agent-policy-cors",
  "agent-pool",
@@ -296,7 +332,6 @@ dependencies = [
  "futures-core",
  "futures-util",
  "google-cloud-auth",
- "h2",
  "hashbrown 0.17.2",
  "headers",
  "heck",
@@ -310,13 +345,11 @@ dependencies = [
  "httpdate",
  "hyper",
  "hyper-util",
- "include_dir",
  "indexmap 2.14.2",
  "insta",
  "ipnet",
  "itertools 0.15.0",
  "jsonwebtoken",
- "lazy_static",
  "libc",
  "mediatype",
  "multer",
@@ -324,7 +357,6 @@ dependencies = [
  "notify-debouncer-full",
  "num_cpus",
  "once_cell",
- "openapiv3",
  "opentelemetry",
  "opentelemetry-proto",
  "opentelemetry_sdk",
@@ -335,7 +367,6 @@ dependencies = [
  "pin-project-lite",
  "ppp",
  "pprof",
- "pprof-alloc",
  "prometheus-client",
  "prost",
  "prost-types",
@@ -345,9 +376,7 @@ dependencies = [
  "rand 0.10.4",
  "rcgen 0.14.10",
  "regex",
- "reqwest 0.12.28",
  "reqwest 0.13.5",
- "rmcp 0.10.0",
  "rmcp 3.9.0",
  "rstest",
  "rust_decimal",
@@ -358,25 +387,21 @@ dependencies = [
  "schemars 1.2.1",
  "secrecy",
  "serde",
- "serde-untagged",
  "serde_json",
  "serde_norway",
  "serde_regex",
  "serde_urlencoded",
  "serde_with",
- "sha2 0.11.1",
  "shellexpand",
  "socket2",
  "spiffe",
  "sqlx",
  "sqlx-macros",
  "sse-stream 0.3.0",
- "stacker",
  "subtle",
  "symcrypt",
  "tempfile",
  "thiserror 2.0.21",
- "tikv-jemallocator",
  "tokio",
  "tokio-rustls",
  "tokio-stream",
@@ -384,7 +409,6 @@ dependencies = [
  "tonic",
  "tonic-types",
  "tower",
- "tower-http 0.7.1",
  "tower-serve-static",
  "tracing",
  "tracing-subscriber",
@@ -398,7 +422,6 @@ dependencies = [
  "which 8.0.6",
  "wiremock",
  "x509-parser",
- "yaml-serde-edit",
  "zstd",
 ]
 
@@ -408,6 +431,7 @@ version = "0.0.0"
 dependencies = [
  "agent-core",
  "agentgateway",
+ "agentgateway-server",
  "anyhow",
  "clap",
  "fs-err",
@@ -417,6 +441,85 @@ dependencies = [
  "tikv-jemallocator",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "agentgateway-server"
+version = "0.0.0"
+dependencies = [
+ "agent-core",
+ "agent-hbone",
+ "agent-http",
+ "agent-pool",
+ "agent-xds",
+ "agentgateway",
+ "anyhow",
+ "assert_matches",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bytes",
+ "chrono",
+ "cookie",
+ "fs-err",
+ "futures",
+ "futures-util",
+ "h2",
+ "headers",
+ "hex",
+ "hickory-resolver",
+ "http",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "include_dir",
+ "indexmap 2.14.2",
+ "insta",
+ "itertools 0.15.0",
+ "jsonwebtoken",
+ "multer",
+ "opentelemetry-proto",
+ "pem 4.0.0",
+ "ppp",
+ "pprof",
+ "pprof-alloc",
+ "prometheus-client",
+ "prost",
+ "prost-types",
+ "protos",
+ "rand 0.10.4",
+ "rcgen 0.14.10",
+ "reqwest 0.13.5",
+ "rstest",
+ "rustls",
+ "rustls-pki-types",
+ "schemars 1.2.1",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "serde_with",
+ "shellexpand",
+ "sqlx",
+ "sqlx-macros",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tokio-util",
+ "tonic",
+ "tonic-types",
+ "tower",
+ "tower-http 0.7.1",
+ "tower-serve-static",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "wiremock",
+ "yaml-serde-edit",
 ]
 
 [[package]]
@@ -6684,18 +6787,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde-untagged"
-version = "0.1.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9faf48a4a2d2693be24c6289dbe26552776eb7737074e6722891fadbe6c5058"
-dependencies = [
- "erased-serde",
- "serde",
- "serde_core",
- "typeid",
-]
-
-[[package]]
 name = "serde_bytes"
 version = "0.11.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9049,6 +9140,7 @@ dependencies = [
  "agent-core",
  "agent-xds",
  "agentgateway",
+ "agentgateway-server",
  "anyhow",
  "cel",
  "fs-err",

@@ -72,7 +72,7 @@ func TestGetResourceSource(t *testing.T) {
 }
 
 func TestKindsMatchServer(t *testing.T) {
-	src, err := os.ReadFile("../../../../crates/agentgateway/src/config_store.rs")
+	src, err := os.ReadFile("../../../../crates/agentgateway-server/src/config_store.rs")
 	if err != nil {
 		t.Fatal(err)
 	}

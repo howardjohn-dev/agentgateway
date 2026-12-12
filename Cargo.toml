@@ -11,10 +11,12 @@ resolver = "2"
 members = [
     "crates/agentgateway",
     "crates/agentgateway-app",
+    "crates/agentgateway-server",
     "crates/cel-fork/cel",
     "crates/cel-fork/cel-derive",
     "crates/celx",
     "crates/llm",
+    "crates/mcp-openapi",
     "crates/pool",
     "crates/core",
     "crates/http",
@@ -24,15 +26,19 @@ members = [
     "crates/htpasswd-verify-fork",
     "crates/protos",
     "crates/xds",
+    # Dev-only. Building it by default would enable test transports in production.
+    "crates/mcp-test",
     "crates/xtask",
 ]
 default-members = [
     "crates/agentgateway",
     "crates/agentgateway-app",
+    "crates/agentgateway-server",
     "crates/cel-fork/cel",
     "crates/cel-fork/cel-derive",
     "crates/celx",
     "crates/llm",
+    "crates/mcp-openapi",
     "crates/pool",
     "crates/core",
     "crates/http",
@@ -56,11 +62,13 @@ agent-celx = { path = "crates/celx" }
 agent-hbone = { path = "crates/hbone" }
 agent-http = { path = "crates/http" }
 agent-llm = { path = "crates/llm" }
+agent-mcp-openapi = { path = "crates/mcp-openapi" }
 agent-policy = { path = "crates/policy-core" }
 agent-policy-cors = { path = "crates/policies/cors" }
 agent-pool = { path = "crates/pool" }
 agent-xds = { path = "crates/xds" }
 agentgateway = { path = "crates/agentgateway" }
+agentgateway-server = { path = "crates/agentgateway-server" }
 cel = { path = "crates/cel-fork/cel" }
 protos = { path = "crates/protos" }
 atomic_float = { version = "1.1.0", features = ["serde"] }
@@ -135,7 +143,6 @@ insta = { version = "1.47", features = ["json", "redactions", "filters", "yaml"]
 ipnet = { version = "2.12", features = ["serde"] }
 itertools = "0.15"
 jsonwebtoken = { version = "11" }
-lazy_static = "1.5"
 libc = "0.2"
 notify = "9.0"
 notify-debouncer-full = "0.8"
@@ -177,6 +184,7 @@ rand = "0.10"
 quick_cache = "0.7.0"
 rcgen = { version = "0.14", default-features = false, features = ["pem", "x509-parser", "aws_lc_rs"] }
 regex = "1.12"
+rmcp = "3.9.0"
 reqwest = { version = "0.13", default-features = false, features = [
     "http2",
     "charset",
@@ -198,7 +206,6 @@ schemars = { version = "=1.2.1", git = "https://github.com/howardjohn/schemars",
 secrecy = { version = "0.10", features = ["serde"] }
 serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = { version = "1.0", features = ["preserve_order", "raw_value"] }
-serde-untagged = "0.1"
 serde_regex = "1.1"
 serde_norway = "0.9.42"
 yaml-serde-edit = "0.1.1"
@@ -300,9 +307,7 @@ opt-level = 1
 # Smaller units reduce the amount of LLVM work after a local edit.
 codegen-units = 2048
 
-# Keep file/line backtraces while reducing test code generation.
 [profile.test.package.agentgateway]
-debug = "line-tables-only"
 # Smaller units reduce the amount of LLVM work after a local edit.
 codegen-units = 2048
 

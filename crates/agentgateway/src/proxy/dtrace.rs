@@ -501,8 +501,8 @@ impl TraceReceiver {
 		self.receiver.recv().await
 	}
 
-	#[cfg(test)]
-	pub(crate) fn closed_for_test() -> Self {
+	#[cfg(any(test, feature = "test-helpers"))]
+	pub fn closed_for_test() -> Self {
 		let (sender, receiver) = tokio::sync::mpsc::channel(1);
 		drop(sender);
 		Self { id: 0, receiver }

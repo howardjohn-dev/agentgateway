@@ -295,7 +295,7 @@ fn ensure_default_config_file(path: &std::path::Path) -> anyhow::Result<()> {
 fn default_config_contents(dir: &std::path::Path) -> anyhow::Result<String> {
 	let db = dir.join("data.db");
 	let config =
-		agentgateway::types::local::default_standalone_config(&format!("sqlite://{}", db.display()));
+		agentgateway_server::local::default_standalone_config(&format!("sqlite://{}", db.display()));
 	let yaml = agentgateway::yaml::to_string(&config)?;
 	Ok(format!(
 		"# yaml-language-server: $schema=https://agentgateway.dev/schema/config\n{yaml}"

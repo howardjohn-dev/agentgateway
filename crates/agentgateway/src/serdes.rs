@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 pub use agent_core::serdes::*;
+use agent_mcp_openapi::OpenAPI;
 use anyhow::Context;
-use openapiv3::OpenAPI;
 use serde::de::DeserializeOwned;
 
 use crate::resource_manager::{ResourceFetcher, ResourceKind, ResourceRef};
@@ -82,7 +82,7 @@ impl FileInlineOrRemote {
 
 	pub async fn load_openapi_schema(&self, resources: &ResourceFetcher) -> anyhow::Result<OpenAPI> {
 		let s = self.load_string(resources, ResourceKind::OpenApi).await?;
-		stacker::grow(2 * 1024 * 1024, || yaml::from_str::<OpenAPI>(s.as_str()))
+		agent_mcp_openapi::parse_document(&s)
 	}
 
 	async fn load_string(

@@ -1,6 +1,5 @@
 fn main() -> Result<(), anyhow::Error> {
-	let cwd = std::env::current_dir()?;
-	let proto_names = [
+	let proto_files = [
 		"proto/shared_envoy.proto",
 		"proto/xds.proto",
 		"proto/citadel.proto",
@@ -18,11 +17,6 @@ fn main() -> Result<(), anyhow::Error> {
 		// the build script free of feature-name coupling.
 		"proto/spiffe_workload.proto",
 	];
-	let proto_files = proto_names
-		.iter()
-		.map(|name| cwd.join(name))
-		.collect::<Vec<_>>();
-	let include_dirs = [cwd.join("proto")];
 
 	let config = {
 		let mut c = prost_build::Config::new();
@@ -47,14 +41,21 @@ fn main() -> Result<(), anyhow::Error> {
 		c
 	};
 
-	let fds = protox::compile(&proto_files, &include_dirs)?;
+	let mut compiler = protox::Compiler::new(["proto"])?;
+	compiler
+		.include_source_info(true)
+		.include_imports(true)
+		.open_files(proto_files)?;
+
+	// Track the schemas and their imports. A fresh checkout can change directory
+	// timestamps even when all the source files retain their original timestamps.
+	for path in compiler.files().filter_map(|file| file.path()) {
+		println!("cargo:rerun-if-changed={}", path.display());
+	}
+
 	tonic_prost_build::configure()
 		.build_server(true)
-		.compile_fds_with_config(fds, config)?;
-
-	for path in [proto_files, include_dirs.to_vec()].concat() {
-		println!("cargo:rerun-if-changed={}", path.to_str().unwrap());
-	}
+		.compile_fds_with_config(compiler.file_descriptor_set(), config)?;
 
 	Ok(())
 }

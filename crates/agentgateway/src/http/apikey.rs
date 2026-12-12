@@ -14,6 +14,8 @@ use crate::proxy::ProxyError;
 use crate::proxy::dtrace::{self, pol_result};
 use crate::{apply, *};
 
+pub const API_KEY_ID_METADATA: &str = "agentgateway.dev/id";
+
 #[cfg(test)]
 #[path = "apikey_tests.rs"]
 mod tests;
@@ -561,7 +563,7 @@ impl LocalAPIKey {
 		// Budget usage follows the server-managed key id, so regenerating the key value keeps the
 		// usage. File keys without an id fall back to the key hash.
 		let api_key_id = metadata
-			.get(crate::config_store::API_KEY_ID_METADATA)
+			.get(API_KEY_ID_METADATA)
 			.and_then(serde_json::Value::as_str)
 			.filter(|id| !id.is_empty())
 			.unwrap_or(key_hash.as_str())
@@ -596,7 +598,7 @@ impl LocalAPIKeys {
 			}) = key;
 			let Some(id) = metadata
 				.as_ref()
-				.and_then(|metadata| metadata.get(crate::config_store::API_KEY_ID_METADATA))
+				.and_then(|metadata| metadata.get(API_KEY_ID_METADATA))
 				.and_then(serde_json::Value::as_str)
 				.filter(|id| !id.is_empty())
 			else {
@@ -605,7 +607,7 @@ impl LocalAPIKeys {
 			anyhow::ensure!(
 				budgets.is_empty() || budget_key_ids.insert(id),
 				"duplicate {} {id:?} on API keys with budgets",
-				crate::config_store::API_KEY_ID_METADATA,
+				API_KEY_ID_METADATA,
 			);
 		}
 		Ok(APIKeyAuthentication {

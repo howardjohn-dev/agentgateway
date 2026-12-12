@@ -3,4 +3,4 @@ pub mod metrics_server;
 pub mod readiness_server;
 
 mod accept;
-mod hyper_helpers;
+pub mod hyper_helpers;

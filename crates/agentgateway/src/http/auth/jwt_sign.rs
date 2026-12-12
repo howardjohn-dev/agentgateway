@@ -67,7 +67,7 @@ struct JwtSignConfig {
 /// Snowflake SQL API) rather than a static credential.
 #[apply(schema_de!)]
 #[cfg_attr(feature = "schema", schemars(rename = "JwtSignAuth"))]
-pub(crate) struct LocalJwtSignAuth {
+pub struct LocalJwtSignAuth {
 	/// PEM-encoded private signing key (RSA or EC, matching `alg`).
 	#[cfg_attr(feature = "schema", schemars(with = "crate::serdes::FileOrInline"))]
 	signing_key: FileOrInline,

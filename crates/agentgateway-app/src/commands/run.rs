@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use agent_core::{strng, telemetry, version};
-use agentgateway::app::Bound;
 use agentgateway::types::agent::ListenerTarget;
 use agentgateway::{BackendConfig, Config, ConfigStoreMode, LoggingFormat, client, serdes};
+use agentgateway_server::app::Bound;
 use tracing::{error, info};
 
 use crate::{RunArgs, read_config_contents, running_in_kubernetes};
@@ -69,7 +69,7 @@ pub(crate) fn execute(args: RunArgs) -> anyhow::Result<()> {
 			}
 			let config_resource_store = if config.storage.mode == ConfigStoreMode::Hybrid {
 				Some(
-					agentgateway::config_store::ConfigResourceStore::from_pool(
+					agentgateway_server::config_store::ConfigResourceStore::from_pool(
 						database_pool
 							.clone()
 							.expect("hybrid config store requires config.database"),
@@ -79,7 +79,7 @@ pub(crate) fn execute(args: RunArgs) -> anyhow::Result<()> {
 			} else {
 				None
 			};
-			agentgateway::config::ensure_session_key(
+			agentgateway_server::config_store::ensure_session_key(
 				&mut config,
 				local_config_source.as_ref(),
 				config_resource_store.as_ref(),
@@ -150,7 +150,7 @@ async fn validate(
 	if let Some(cfg) = config.xds.local_config.as_ref() {
 		let cs = cfg.read_to_string().await?;
 		let resources = agentgateway::resource_manager::ResourceFetcher::direct(client);
-		agentgateway::types::local::NormalizedLocalConfig::from(
+		agentgateway_server::local::NormalizedLocalConfig::from(
 			&config,
 			&resources,
 			ListenerTarget {
@@ -203,10 +203,11 @@ fn spawn_readiness(bound: &Bound) {
 
 async fn proxy(
 	cfg: Arc<Config>,
-	config_resource_store: Option<agentgateway::config_store::ConfigResourceStore>,
+	config_resource_store: Option<agentgateway_server::config_store::ConfigResourceStore>,
 ) -> anyhow::Result<()> {
 	let bound =
-		agentgateway::app::run_with_ui_assets(cfg, config_resource_store, &crate::UI_ASSETS).await?;
+		agentgateway_server::app::run_with_ui_assets(cfg, config_resource_store, &crate::UI_ASSETS)
+			.await?;
 	spawn_readiness(&bound);
 	bound.wait_termination().await
 }

@@ -37,7 +37,6 @@ use rmcp::model::{
 };
 pub use router::App;
 use thiserror::Error;
-pub(crate) use upstream::{OpenAPITools, openapi_server_prefix, parse_openapi_schema};
 
 use crate::http::SyncResponse;
 use crate::proxy::ProxyError;
@@ -57,7 +56,7 @@ pub enum FailureMode {
 	FailOpen,
 }
 
-pub(crate) const DEFAULT_SESSION_IDLE_TTL: Duration = Duration::from_mins(30);
+pub const DEFAULT_SESSION_IDLE_TTL: Duration = Duration::from_mins(30);
 
 #[derive(Clone)]
 pub(crate) struct CachedRequest(pub rmcp::model::ClientJsonRpcMessage);
@@ -232,7 +231,7 @@ pub enum Error {
 	#[error("failed to create SSE url: {0}")]
 	CreateSseUrl(String),
 	#[error("failed to parse openapi: {0}")]
-	OpenAPI(upstream::OpenAPIParseError),
+	OpenAPI(agent_mcp_openapi::ParseError),
 	#[error("no backends configured")]
 	NoBackends,
 }

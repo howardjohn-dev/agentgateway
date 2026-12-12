@@ -1,0 +1,47 @@
+[package]
+name = "agent-mcp-test"
+version = { workspace = true }
+license = { workspace = true }
+edition = { workspace = true }
+publish = { workspace = true }
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+agent-core.workspace = true
+axum.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+rmcp = { workspace = true, features = [
+    "client",
+    "server",
+    "base64",
+    "transport-child-process",
+    "transport-streamable-http-client-reqwest",
+    "transport-streamable-http-client",
+    "transport-streamable-http-server",
+    "reqwest",
+    "auth",
+] }
+# We need SSE client for testing but they removed it for some reason :-(
+# https://github.com/modelcontextprotocol/rust-sdk/pull/562
+legacy-rmcp = { package = "rmcp", version = "0.10.0", features = ["transport-sse-server",
+    "transport-sse-client",
+    "transport-sse-client-reqwest",
+    "client",
+    "reqwest"
+] }
+reqwest.workspace = true
+# TODO(https://github.com/modelcontextprotocol/rust-sdk/pull/667)
+legacyreqwest = { package = "reqwest", version = "0.12", default-features = false, features = [
+    "http2",
+    "charset",
+    "macos-system-configuration",
+    "rustls-tls",
+] }

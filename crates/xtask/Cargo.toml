@@ -8,6 +8,7 @@ edition.workspace = true
 agent-core.workspace = true
 agent-xds.workspace = true
 agentgateway = {workspace = true, features = ["schema"]}
+agentgateway-server = { workspace = true, features = ["schema"] }
 anyhow.workspace = true
 cel.workspace = true
 fs-err.workspace = true
