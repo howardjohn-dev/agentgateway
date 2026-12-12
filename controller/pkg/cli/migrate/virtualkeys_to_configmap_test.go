@@ -22,7 +22,6 @@ import (
 
 	agentgateway "github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	"github.com/agentgateway/agentgateway/controller/pkg/cli/kubeutil"
-	agentgatewayclient "github.com/agentgateway/agentgateway/controller/pkg/client/clientset/versioned"
 )
 
 // fakeCLIClient is a minimal kubeutil.CLIClient backed by fake clientsets.
@@ -31,10 +30,9 @@ type fakeCLIClient struct {
 	dyn  dynamic.Interface
 }
 
-func (f fakeCLIClient) Kube() kubernetes.Interface                 { return f.kube }
-func (f fakeCLIClient) GatewayAPI() gatewayapiclient.Interface     { return nil }
-func (f fakeCLIClient) Agentgateway() agentgatewayclient.Interface { return nil }
-func (f fakeCLIClient) Dynamic() dynamic.Interface                 { return f.dyn }
+func (f fakeCLIClient) Kube() kubernetes.Interface             { return f.kube }
+func (f fakeCLIClient) GatewayAPI() gatewayapiclient.Interface { return nil }
+func (f fakeCLIClient) Dynamic() dynamic.Interface             { return f.dyn }
 func (f fakeCLIClient) AgentgatewayRequest(context.Context, string, string, string, string, int) ([]byte, error) {
 	return nil, fmt.Errorf("not implemented")
 }
