@@ -89,7 +89,7 @@ func TestConformance(t *testing.T) {
 	// Keep per-attempt request timeouts short so dropped initial UDP/TLS probes retry quickly.
 	options.TimeoutConfig.RequestTimeout = 2 * time.Second
 	options.TimeoutConfig.DefaultPollInterval = 25 * time.Millisecond
-	if os.Getenv("GITHUB_EVENT_NAME") == "pull_request" {
+	if os.Getenv("PRESUBMIT") == "true" {
 		options.TimeoutConfig.RequiredConsecutiveSuccesses = 1
 		// Enable upstream parallel execution for audited tests that provision
 		// isolated Gateways and resources without colliding on shared state.
