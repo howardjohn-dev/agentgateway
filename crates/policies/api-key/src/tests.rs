@@ -1,5 +1,7 @@
+use agent_policy::testing::JsonCel;
+use agent_policy::{PolicyContext, RequestPolicy};
+
 use super::*;
-use agent_policy::{PolicyContext, RequestPolicy, testing::JsonCel};
 
 #[test]
 fn test_apikey_equality() {

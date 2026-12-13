@@ -2,16 +2,8 @@ use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use agent_core::prelude::AssertSize;
-use agentgateway::types::agent::*;
-use futures_util::FutureExt;
-use hyper::upgrade::OnUpgrade;
-use rand::seq::IndexedRandom;
-use tracing::{debug, trace};
-
-use agent_core::prelude::*;
+use agent_core::prelude::{AssertSize, *};
 use agentgateway::cel::{BackendContext, RequestTime};
-use agentgateway::http;
 use agentgateway::http::filters::AutoHostname;
 use agentgateway::http::substrate::{ActorIdentity, EgressRequestProtocol};
 use agentgateway::http::{
@@ -20,13 +12,17 @@ use agentgateway::http::{
 use agentgateway::proxy::httpproxy::*;
 use agentgateway::proxy::{ProxyError, WaypointService, dtrace};
 use agentgateway::store::{FrontendPolices, GatewayPolicies, RoutePath};
-use agentgateway::telemetry::log;
 use agentgateway::telemetry::log::{DropOnLog, RequestLog, TraceSampler};
-use agentgateway::telemetry::trc;
 use agentgateway::telemetry::trc::TraceParent;
+use agentgateway::telemetry::{log, trc};
 use agentgateway::transport::stream::{Extension, TCPConnectionInfo, TLSConnectionInfo};
+use agentgateway::types::agent::*;
 use agentgateway::types::frontend;
-use agentgateway::{ProxyInputs, cel, llm, mcp, store};
+use agentgateway::{ProxyInputs, cel, http, llm, mcp, store};
+use futures_util::FutureExt;
+use hyper::upgrade::OnUpgrade;
+use rand::seq::IndexedRandom;
+use tracing::{debug, trace};
 
 // Inline-awaited futures here can enlarge callers up to the per-request future; boxed ones
 // allocate on every call. A larger future usually means some value is now held across an await.
@@ -1490,15 +1486,15 @@ mod route_chain_tests {
 
 #[cfg(test)]
 mod tests {
-	use super::*;
-	use crate::proxymock;
+	use ::http::Method;
 	use agentgateway::http;
 	use agentgateway::proxy::request_builder::RequestBuilder;
 	use agentgateway::types::local::LocalAIBackend;
 	use serde_json::json;
 	use wiremock::{Mock, ResponseTemplate};
 
-	use ::http::Method;
+	use super::*;
+	use crate::proxymock;
 	fn retry_policy(codes: &[u16], condition: Option<&str>) -> agentgateway::http::retry::Policy {
 		agentgateway::http::retry::Policy {
 			attempts: 2,

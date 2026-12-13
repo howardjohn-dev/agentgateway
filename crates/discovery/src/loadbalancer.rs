@@ -1236,8 +1236,9 @@ impl<T> ActiveEndpointsIter<T> {
 
 #[cfg(feature = "internal_benches")]
 mod benches {
-	use divan::{Bencher, black_box};
 	use std::collections::HashMap;
+
+	use divan::{Bencher, black_box};
 
 	use super::*;
 

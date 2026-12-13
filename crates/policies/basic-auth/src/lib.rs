@@ -1,11 +1,10 @@
-use base64::Engine;
-use htpasswd_verify_fork::Htpasswd;
-
 use agent_core::prelude::*;
 use agent_core::serdes::*;
 use agent_credentials::{AuthenticationError, AuthorizationLocation};
 use agent_http::{Request, StatusCode};
 use agent_policy::{PolicyCel, TraceSeverity, pol_result};
+use base64::Engine;
+use htpasswd_verify_fork::Htpasswd;
 
 define_schema_aliases!();
 

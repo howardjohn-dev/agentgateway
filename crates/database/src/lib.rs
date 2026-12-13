@@ -1,11 +1,10 @@
 use std::time::Duration;
 
+use agent_core::serdes::*;
 use anyhow::Context;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{PgPool, SqlitePool};
-
-use agent_core::serdes::*;
 
 define_schema_aliases!();
 

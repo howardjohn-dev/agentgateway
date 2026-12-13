@@ -1,15 +1,17 @@
+use std::sync::Arc;
+
 use agent_core::prelude::*;
 use agentgateway::llm::*;
 use agentgateway::types::agent::{SimpleBackendReference, Target};
-use std::sync::Arc;
 #[tokio::test]
 async fn provider_with_empty_service_fails_over_to_next_priority() {
-	use crate::proxymock::{
-		BIND_KEY, basic_named_route, body_mock, send_request_body, setup_proxy_test, simple_bind,
-	};
 	use agentgateway::types::agent::{Backend, ResourceName};
 	use agentgateway::types::discovery::{NamespacedHostname, Service};
 	use agentgateway::types::loadbalancer::EndpointSet;
+
+	use crate::proxymock::{
+		BIND_KEY, basic_named_route, body_mock, send_request_body, setup_proxy_test, simple_bind,
+	};
 
 	let upstream = body_mock(include_bytes!(
 		"../../llm/src/tests/response/completions/basic.json"
@@ -98,9 +100,6 @@ async fn provider_with_empty_service_fails_over_to_next_priority() {
 async fn provider_health_tracks_epp_failure_and_fail_open() {
 	use std::collections::HashMap;
 
-	use crate::proxymock::{
-		BIND_KEY, basic_named_route, body_mock, send_request_body, setup_proxy_test, simple_bind,
-	};
 	use agentgateway::http::ext_proc::{
 		FailureMode, InferenceRouting, InferenceRoutingDestinationMode,
 	};
@@ -108,6 +107,10 @@ async fn provider_health_tracks_epp_failure_and_fail_open() {
 	use agentgateway::types::agent::{Backend, BackendTrafficPolicy, ResourceName};
 	use agentgateway::types::discovery::{NamespacedHostname, Service, Workload};
 	use agentgateway::types::loadbalancer::EndpointSet;
+
+	use crate::proxymock::{
+		BIND_KEY, basic_named_route, body_mock, send_request_body, setup_proxy_test, simple_bind,
+	};
 
 	for mode in [FailureMode::FailClosed, FailureMode::FailOpen] {
 		let primary = body_mock(include_bytes!(

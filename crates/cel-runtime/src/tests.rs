@@ -1,10 +1,10 @@
+use agent_http::Body;
 use http::{HeaderValue, Method};
 use http_body_util::BodyExt;
 use serde_json::json;
 
 use super::*;
 use crate::mcp::MCPView;
-use agent_http::Body;
 
 fn eval(expr: &str) -> Result<serde_json::Value, Error> {
 	let exec_serde = full_example_executor();
@@ -517,11 +517,11 @@ fn recurse_jwt_claims() {
 }
 
 mod query_accessors {
+	use agent_http::Body;
 	use cel::Value;
 	use http::Method;
 
 	use crate::tests::eval_request;
-	use agent_http::Body;
 
 	fn request() -> agent_http::Request {
 		::http::Request::builder()

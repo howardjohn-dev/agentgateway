@@ -1,15 +1,14 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use azure_core::credentials::{AccessToken, TokenCredential, TokenRequestOptions};
-use azure_identity::UserAssignedId;
-use secrecy::{ExposeSecret, SecretString};
-use tracing::trace;
-
 use agent_core::ErrorContext;
 use agent_core::serdes::*;
 use agent_credentials::{BackendAuthError, CLOUD_AUTH_TIMEOUT};
 use agent_discovery::Target;
+use azure_core::credentials::{AccessToken, TokenCredential, TokenRequestOptions};
+use azure_identity::UserAssignedId;
+use secrecy::{ExposeSecret, SecretString};
+use tracing::trace;
 
 define_schema_aliases!();
 

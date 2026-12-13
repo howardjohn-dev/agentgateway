@@ -10,12 +10,10 @@
 
 use std::sync::Arc;
 
-use rustls::crypto::CryptoProvider;
-
 use rustls::SupportedCipherSuite;
-use rustls::crypto::SupportedKxGroup;
 #[cfg(feature = "crypto-aws-lc")]
 use rustls::crypto::aws_lc_rs::kx_group;
+use rustls::crypto::{CryptoProvider, SupportedKxGroup};
 
 pub static ALL_TLS_VERSIONS: &[&rustls::SupportedProtocolVersion] =
 	&[&rustls::version::TLS12, &rustls::version::TLS13];

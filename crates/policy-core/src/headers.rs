@@ -1,9 +1,8 @@
-use agent_http::{RequestBodyExt, ResponseBodyExt};
-use bytes::Bytes;
 use std::borrow::Cow;
 use std::str::FromStr;
 
-use agent_http::{Body, Request, Response, modify_req_uri};
+use agent_http::{Body, Request, RequestBodyExt, Response, ResponseBodyExt, modify_req_uri};
+use bytes::Bytes;
 use cel::Value;
 use http::uri::{Authority, PathAndQuery, Scheme};
 use http::{HeaderName, HeaderValue, Method, StatusCode, header};

@@ -1,6 +1,9 @@
 use std::time::Duration;
 
 use agent_core::strng;
+use agentgateway::http::Response;
+use agentgateway::llm::custom::ProviderFormat;
+use agentgateway::types::agent::SimpleBackendReference;
 use http::Method;
 use http_body_util::BodyExt;
 use serde_json::json;
@@ -11,9 +14,6 @@ use crate::proxymock::{
 	BIND_KEY, TestBind, basic_named_route, basic_route, custom_llm_backend, send_request_body,
 	send_request_headers, setup_proxy_test, simple_bind,
 };
-use agentgateway::http::Response;
-use agentgateway::llm::custom::ProviderFormat;
-use agentgateway::types::agent::SimpleBackendReference;
 
 const DELAY: Duration = Duration::from_millis(400);
 

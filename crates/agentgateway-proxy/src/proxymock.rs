@@ -9,22 +9,6 @@ use agent_core::drain::{DrainTrigger, DrainWatcher};
 use agent_core::strng::Strng;
 use agent_core::{drain, strng};
 use agent_http::Body;
-use bytes::Bytes;
-use http::{HeaderMap, HeaderName, HeaderValue, Method, Uri};
-use hyper_util::client::legacy::Client;
-use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
-use itertools::Itertools;
-use rustls_pki_types::ServerName;
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use tokio::io::DuplexStream;
-use tokio_rustls::TlsConnector;
-use tracing::{info, trace};
-#[cfg(feature = "crypto-aws-lc")]
-use wiremock::tls_certs::MockTlsCertificates;
-use wiremock::{Mock, MockServer, ResponseTemplate};
-
-use crate::Gateway;
 use agentgateway::ProxyInputs;
 use agentgateway::http::Response;
 use agentgateway::http::backendtls::BackendTLS;
@@ -45,6 +29,22 @@ use agentgateway::types::agent::{
 use agentgateway::types::loadbalancer::EndpointSet;
 use agentgateway::types::local::LocalNamedAIProvider;
 use agentgateway::types::{frontend, local};
+use bytes::Bytes;
+use http::{HeaderMap, HeaderName, HeaderValue, Method, Uri};
+use hyper_util::client::legacy::Client;
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
+use itertools::Itertools;
+use rustls_pki_types::ServerName;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tokio::io::DuplexStream;
+use tokio_rustls::TlsConnector;
+use tracing::{info, trace};
+#[cfg(feature = "crypto-aws-lc")]
+use wiremock::tls_certs::MockTlsCertificates;
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use crate::Gateway;
 
 // Copied from examples/mcp-tls/certs/ca-cert.pem.
 const MOCK_TLS_CA_CERT: &[u8] = b"-----BEGIN CERTIFICATE-----\n\

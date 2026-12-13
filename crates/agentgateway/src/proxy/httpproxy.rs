@@ -2812,12 +2812,9 @@ mod tests {
 		PromptGuard, PromptGuardStreamingMode, RegexRule, RegexRules, RequestRejection, ResponseGuard,
 		ResponseGuardKind,
 	};
-
 	use crate::store::LLMRequestPolicies;
-
 	use crate::types::agent::Target;
 	use crate::types::discovery::{AppProtocol, Endpoint, HealthStatus, Service};
-
 	use crate::{http, llm};
 
 	#[test]

@@ -1,7 +1,8 @@
-use super::*;
-use crate::http::Body;
 use http::Method;
 use serde_json::json;
+
+use super::*;
+use crate::http::Body;
 
 #[test]
 fn custom_functions_eval_and_register_from_config() {

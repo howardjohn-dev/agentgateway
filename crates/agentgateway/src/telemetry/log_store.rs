@@ -3,14 +3,13 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 use std::{env, thread};
 
+pub use agent_log_store::*;
 use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::sync::oneshot;
 use tracing::{debug, warn};
 
 use crate::database::DatabaseConfig;
-
-pub use agent_log_store::*;
 
 static REQUEST_LOG_STORE: OnceLock<RequestLogStore> = OnceLock::new();
 static REQUEST_LOG_STORE_BACKLOG: AtomicUsize = AtomicUsize::new(0);

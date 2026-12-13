@@ -11,8 +11,7 @@ pub mod oteltracemock;
 mod policy;
 pub mod ratelimitmock;
 pub mod shared_ca;
-pub use common::MockInstance;
-pub use common::spawn_service;
+pub use common::{MockInstance, spawn_service};
 #[cfg(any(test, feature = "internal_benches"))]
 pub use policy::{policy_client, test_policy};
 
@@ -121,10 +120,14 @@ pub fn proxy_inputs_with_config(
 	mut config: crate::Config,
 	spiffe: Option<std::sync::Arc<crate::control::spiffe::SpiffeClient>>,
 ) -> std::sync::Arc<crate::ProxyInputs> {
-	use crate::{ProxyInputs, client, llm::catalog, mcp, store::Stores};
+	use std::sync::Arc;
+
 	use agent_core::metrics;
 	use prometheus_client::registry::Registry;
-	use std::sync::Arc;
+
+	use crate::llm::catalog;
+	use crate::store::Stores;
+	use crate::{ProxyInputs, client, mcp};
 	// Mock backends listen on loopback.
 	config.backend.allow_dynamic_loopback = true;
 	agent_core::telemetry::testing::setup_test_logging();

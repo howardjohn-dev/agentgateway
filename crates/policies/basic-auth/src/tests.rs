@@ -1,6 +1,7 @@
-use super::*;
 use agent_policy::testing::JsonCel;
 use agent_policy::{PolicyContext, RequestPolicy};
+
+use super::*;
 
 fn create_test_htpasswd() -> String {
 	r#"testuser:$2y$05$rhjrEU0aFts7v/4WVz20uOlkI3eekXwvBRV6Q3TcYX46DhOhC42au

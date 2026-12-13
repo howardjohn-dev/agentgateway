@@ -1,3 +1,6 @@
+use agent_core::serdes::*;
+use agent_http::{Body, Request, Response};
+use agent_policy::{TraceSeverity as Severity, pol_result};
 use headers::{CacheControl, ContentEncoding, ContentLength, ContentType, HeaderMapExt};
 use http::header::{
 	ACCEPT_ENCODING, ACCEPT_RANGES, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_RANGE, ETAG, VARY,
@@ -5,9 +8,6 @@ use http::header::{
 use http::{HeaderMap, HeaderValue, StatusCode};
 
 use super::{BR, DEFLATE, EncodingDecision, GZIP, ZSTD, decompress_body, detect_encoding};
-use agent_core::serdes::*;
-use agent_http::{Body, Request, Response};
-use agent_policy::{TraceSeverity as Severity, pol_result};
 
 define_schema_aliases!();
 

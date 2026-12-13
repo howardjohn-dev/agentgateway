@@ -1,6 +1,5 @@
 use ::cel::Value;
 use ::http::HeaderMap;
-
 use agent_cel_runtime::{AgentContext, Executor, Expression};
 use agent_core::prelude::*;
 use agent_http::Request;

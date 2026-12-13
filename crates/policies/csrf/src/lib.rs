@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use ::http::{Method, header};
-
 use agent_core::serdes::*;
 
 define_schema_aliases!();

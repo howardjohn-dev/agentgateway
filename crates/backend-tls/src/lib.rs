@@ -2,8 +2,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use ::spiffe::TrustDomain;
+use agent_core::serdes::*;
 use agent_core::strng;
 use agent_core::strng::Strng;
+use agent_discovery::types::Identity;
+use agent_resources::FileAccess;
+use agent_spiffe::trust_domains_from_sans;
+use agent_tls as tls;
+use agent_tls::{parse_cert, parse_key};
 use arc_swap::ArcSwap;
 use once_cell::sync::Lazy;
 use rustls::sign::{CertifiedKey, SingleCertAndKey};
@@ -12,13 +18,6 @@ use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use serde::Serializer;
 use tracing::{info, trace, warn};
-
-use agent_core::serdes::*;
-use agent_discovery::types::Identity;
-use agent_resources::FileAccess;
-use agent_spiffe::trust_domains_from_sans;
-use agent_tls as tls;
-use agent_tls::{parse_cert, parse_key};
 
 define_schema_aliases!();
 
@@ -43,9 +42,8 @@ impl ClientCertificate {
 		chain: Vec<CertificateDer<'static>>,
 		private_key: PrivateKeyDer<'static>,
 	) -> anyhow::Result<Self> {
-		use x509_parser::prelude::FromDer;
-
 		use agent_crypto::digest::Sha256;
+		use x509_parser::prelude::FromDer;
 
 		let leaf = chain
 			.first()

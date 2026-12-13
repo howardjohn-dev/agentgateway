@@ -10,6 +10,23 @@ use agent_core::drain::{DrainUpgrader, DrainWatcher};
 use agent_core::prelude::AssertSize;
 use agent_core::{drain, strng, telemetry};
 use agent_hbone::server::H2Request;
+use agentgateway::http::substrate::{self, ActorIdentity, EgressTlsMode};
+use agentgateway::management::metrics_server::MetricsService;
+use agentgateway::proxy::{ProxyError, WaypointService, dtrace};
+use agentgateway::store::{BindEvent, BindListeners, FrontendPolices, Stores};
+use agentgateway::telemetry::metrics::{AdmissionLabels, TCPLabels};
+use agentgateway::transport::BufferLimit;
+use agentgateway::transport::linger::{LingeringClose, TrackBodyEof};
+use agentgateway::transport::stream::{
+	ConnectAuthority, ConnectHeaders, Extension, LoggingMode, Socket, TCPConnectionInfo,
+	TLSConnectionInfo,
+};
+use agentgateway::types::agent::{
+	BindKey, BindProtocol, Listener, ListenerProtocol, TransportProtocol, TunnelProtocol,
+};
+use agentgateway::types::discovery::Service;
+use agentgateway::types::frontend;
+use agentgateway::{ProxyInputs, client};
 use anyhow::anyhow;
 use bytes::Bytes;
 use futures::pin_mut;
@@ -24,24 +41,6 @@ use tokio::sync::watch;
 use tokio::task::{AbortHandle, JoinSet};
 use tokio_stream::StreamExt;
 use tracing::{Instrument, debug, error, event, info, info_span, warn};
-
-use agentgateway::http::substrate::{self, ActorIdentity, EgressTlsMode};
-use agentgateway::management::metrics_server::MetricsService;
-use agentgateway::proxy::{ProxyError, WaypointService, dtrace};
-use agentgateway::store::{BindEvent, BindListeners, FrontendPolices};
-use agentgateway::telemetry::metrics::{AdmissionLabels, TCPLabels};
-use agentgateway::transport::BufferLimit;
-use agentgateway::transport::linger::{LingeringClose, TrackBodyEof};
-use agentgateway::transport::stream::{
-	ConnectAuthority, ConnectHeaders, Extension, LoggingMode, Socket, TCPConnectionInfo,
-	TLSConnectionInfo,
-};
-use agentgateway::types::agent::{
-	BindKey, BindProtocol, Listener, ListenerProtocol, TransportProtocol, TunnelProtocol,
-};
-use agentgateway::types::discovery::Service;
-use agentgateway::types::frontend;
-use agentgateway::{ProxyInputs, client, store::Stores};
 
 // Every in-flight request holds this future until it completes, so its size is paid per
 // concurrent request. A larger future usually means some value is now held across an await.

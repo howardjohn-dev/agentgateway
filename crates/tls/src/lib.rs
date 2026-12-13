@@ -6,6 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::str::FromStr;
 use std::sync::Arc;
 
+use agent_core::serdes::*;
 use agent_core::strng;
 use agent_core::strng::Strng;
 use anyhow::anyhow;
@@ -14,8 +15,6 @@ use rustls_pki_types::pem::{PemObject, SectionKind};
 use rustls_pki_types::{CertificateDer, InvalidDnsNameError, PrivateKeyDer, ServerName};
 use tracing::warn;
 use x509_parser::certificate::X509Certificate;
-
-use agent_core::serdes::*;
 
 define_schema_aliases!();
 pub use agent_crypto::tls::{
@@ -443,13 +442,12 @@ pub mod trustdomain {
 	use std::fmt::Debug;
 	use std::sync::Arc;
 
+	use agent_core::prelude::*;
+	use agent_discovery::types::Identity;
 	use rustls::client::danger::HandshakeSignatureValid;
 	use rustls::pki_types::{CertificateDer, UnixTime};
 	use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
 	use rustls::{DigitallySignedStruct, DistinguishedName, SignatureScheme};
-
-	use agent_core::prelude::*;
-	use agent_discovery::types::Identity;
 
 	#[derive(Debug)]
 	pub struct TrustDomainVerifier {
@@ -770,14 +768,13 @@ pub mod identity {
 	use std::fmt::Debug;
 	use std::sync::Arc;
 
+	use agent_core::prelude::*;
+	use agent_discovery::types::Identity;
 	use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 	use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 	use rustls::server::ParsedCertificate;
 	use rustls::{DigitallySignedStruct, SignatureScheme};
 	use tracing::debug;
-
-	use agent_core::prelude::*;
-	use agent_discovery::types::Identity;
 
 	#[derive(Debug)]
 	pub struct IdentityVerifier {

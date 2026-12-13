@@ -1,11 +1,11 @@
+use std::fmt::{Display, Write};
+
 use ::cel::Value;
 use ::cel::objects::{KeyRef, MapValue};
-use std::fmt::{Display, Write};
-use vector_map::VecMap;
-
 use agent_core::serdes::*;
 use agent_core::strng::Strng;
 use prometheus_client::encoding::{EncodeLabelValue, LabelValueEncoder};
+use vector_map::VecMap;
 
 define_schema_aliases!();
 

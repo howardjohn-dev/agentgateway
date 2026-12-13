@@ -2,11 +2,12 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use crate::{Body, BufList};
 use bytes::{Buf, Bytes};
 use http_body::{Body as HttpBody, Frame, SizeHint};
 use parking_lot::Mutex;
 use pin_project_lite::pin_project;
+
+use crate::{Body, BufList};
 
 #[cfg(test)]
 #[path = "bufferbody_tests.rs"]

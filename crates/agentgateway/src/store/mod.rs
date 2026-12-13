@@ -11,9 +11,9 @@ pub use binds::{
 use serde::{Serialize, Serializer};
 mod policy;
 
-pub use agent_core::read_guard::ReadGuard;
 use std::sync::RwLock;
 
+pub use agent_core::read_guard::ReadGuard;
 pub use binds::{Dump as BindsDump, PreviousState as BindPreviousState};
 pub use discovery::{
 	Dump as DiscoveryDump, LocalWorkload, PreviousState as DiscoveryPreviousState, SelfWorkload,

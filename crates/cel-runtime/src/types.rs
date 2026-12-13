@@ -5,7 +5,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_core::env::ENV;
+use agent_core::serdes::{apply, define_schema_aliases};
 use agent_core::strng::Strng;
+use agent_credentials::{api_key as apikey, basic as basicauth, jwt};
+use agent_http::{Body, BodyInspection, RecordedBodyHandle};
+use agent_llm as llm;
+use agent_llm::{LLMInfo, LLMRequest};
+use agent_tls::TlsInfo;
 use bytes::Bytes;
 use cel::common::ast::OptimizedExpr;
 use cel::context::VariableResolver;
@@ -28,14 +34,6 @@ use crate::{
 	Error, Expression, ExtAuthzDynamicMetadata, ExtProcDynamicMetadata, GuardrailAction,
 	McpGuardrailsDynamicMetadata, TransformationMetadata, context, dtrace, query,
 };
-use agent_core::serdes::{apply, define_schema_aliases};
-use agent_credentials::api_key as apikey;
-use agent_credentials::basic as basicauth;
-use agent_credentials::jwt;
-use agent_http::{Body, BodyInspection, RecordedBodyHandle};
-use agent_llm as llm;
-use agent_llm::{LLMInfo, LLMRequest};
-use agent_tls::TlsInfo;
 
 define_schema_aliases!();
 

@@ -1,17 +1,15 @@
 mod body;
 
-pub use body::ReplayBody;
-
 use std::sync::Arc;
 use std::time::Duration;
 
 use agent_cel_runtime as cel;
+use agent_core::serdes::*;
 use agent_http as http;
 use agent_policy::Expression;
+pub use body::ReplayBody;
 use serde::{Deserialize, Deserializer};
 use tracing::debug;
-
-use agent_core::serdes::*;
 
 define_schema_aliases!();
 
@@ -101,8 +99,9 @@ impl agent_policy::HasExpressions for Policy {
 
 #[cfg(test)]
 mod tests {
-	use super::*;
 	use agent_policy::HasExpressions;
+
+	use super::*;
 
 	#[test]
 	fn parses_pre_and_post_conditions() {

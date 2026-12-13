@@ -2,9 +2,8 @@ use std::str::FromStr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agent_core::durfmt;
-use http::{HeaderMap, HeaderName, StatusCode, header};
-
 use agent_http::x_headers;
+use http::{HeaderMap, HeaderName, StatusCode, header};
 
 fn get_header_as<T: FromStr>(h: &HeaderMap, name: &HeaderName) -> Option<T> {
 	h.get(name)

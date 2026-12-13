@@ -17,12 +17,12 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_database::DatabasePool;
 use chrono::Utc;
 use rust_decimal::Decimal;
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
 
 use super::*;
-use agent_database::DatabasePool;
 
 /// The `budget_usage` table as created before the `unit` column existed.
 const LEGACY_SCHEMA: &str = r#"

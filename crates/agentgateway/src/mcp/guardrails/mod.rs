@@ -12,6 +12,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
+pub use agent_cel_runtime::McpGuardrailsDynamicMetadata;
 use rmcp::model::RequestMetaObject;
 
 use crate::mcp::upstream::IncomingRequestContext;
@@ -20,8 +21,6 @@ use crate::proxy::httpproxy::PolicyClient;
 use crate::types::agent::SimpleBackendReference;
 use crate::types::agent::SimpleBackendReferenceWithPolicies;
 use crate::*;
-
-pub use agent_cel_runtime::McpGuardrailsDynamicMetadata;
 
 mod client;
 mod expression;

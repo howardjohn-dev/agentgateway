@@ -1,8 +1,18 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use agent_core::prelude::*;
 use agent_core::strng;
 use agent_mcp_test::*;
+use agentgateway::http::auth::BackendAuthKind;
+use agentgateway::http::authorization::{PolicySet, RuleSet};
+use agentgateway::mcp::{FailureMode, McpAuthorization, guardrails};
+use agentgateway::test_helpers::extauthmock::{ExtAuthMock, deny_response};
+use agentgateway::test_helpers::ratelimitmock::{RateLimitMock, over_limit_response};
+use agentgateway::types::agent::{
+	BackendTrafficPolicy, FrontendPolicy, McpAuthenticationMode, PolicyTarget, TargetedPolicy,
+};
+use agentgateway::{http, *};
 use itertools::Itertools;
 use rmcp::RoleClient;
 use rmcp::model::InitializeRequestParams;
@@ -13,17 +23,6 @@ use crate::proxymock::{
 	BIND_KEY, TestBind, basic_named_route, basic_route, is_json_subset, setup_proxy_test,
 	setup_proxy_test_with_config, simple_bind,
 };
-use agent_core::prelude::*;
-use agentgateway::http;
-use agentgateway::http::auth::BackendAuthKind;
-use agentgateway::http::authorization::{PolicySet, RuleSet};
-use agentgateway::mcp::{FailureMode, McpAuthorization, guardrails};
-use agentgateway::test_helpers::extauthmock::{ExtAuthMock, deny_response};
-use agentgateway::test_helpers::ratelimitmock::{RateLimitMock, over_limit_response};
-use agentgateway::types::agent::{
-	BackendTrafficPolicy, FrontendPolicy, McpAuthenticationMode, PolicyTarget, TargetedPolicy,
-};
-use agentgateway::*;
 
 #[tokio::test]
 async fn token_exchange_rejections_preserve_http_status() {
@@ -3807,9 +3806,8 @@ async fn stateful_session_cannot_cross_mcp_backends() {
 
 #[tokio::test]
 async fn stateful_session_reuse_applies_route_guardrails() {
-	use protos::ext_mcp::authorization_error::Code;
-
 	use agentgateway::test_helpers::extmcpmock::{closure_mock, pass_response, reject_request};
+	use protos::ext_mcp::authorization_error::Code;
 
 	// A session opened on an unguarded route must not skip the guardrails of
 	// another route to the same MCP backend.
@@ -6353,12 +6351,11 @@ mod guardrails_test_support {
 	use std::net::SocketAddr;
 	use std::sync::Arc;
 
-	use rmcp::model::CallToolResult;
-
 	use agentgateway::mcp::guardrails;
 	use agentgateway::types::agent::{
 		BackendTrafficPolicy, SimpleBackendReference, SimpleBackendReferenceWithPolicies, Target,
 	};
+	use rmcp::model::CallToolResult;
 
 	// Default test allowlist: every method exercised in this module's tests,
 	// all at Phase::Full. Tests that need narrower coverage build their own.
@@ -6462,9 +6459,8 @@ async fn mcp_guardrails_pass_through() {
 
 #[tokio::test]
 async fn mcp_guardrails_tool_call_reject_is_error() {
-	use protos::ext_mcp::authorization_error::Code;
-
 	use agentgateway::test_helpers::extmcpmock::{closure_mock, pass_response, reject_request};
+	use protos::ext_mcp::authorization_error::Code;
 
 	let extmcp_mock = closure_mock(
 		|_| reject_request(Code::PermissionDenied, "denied by mock mcpGuardrails"),
@@ -6504,11 +6500,10 @@ async fn mcp_guardrails_tool_call_reject_is_error() {
 
 #[tokio::test]
 async fn mcp_guardrails_denies_tool_by_name() {
-	use protos::ext_mcp::authorization_error::Code;
-
 	use agentgateway::test_helpers::extmcpmock::{
 		closure_mock, pass_request, pass_response, reject_request,
 	};
+	use protos::ext_mcp::authorization_error::Code;
 
 	let extmcp_mock = closure_mock(
 		|req| {
@@ -6579,11 +6574,10 @@ async fn mcp_guardrails_denies_tool_by_name() {
 // A guardrail screening the input a client supplies to a running task.
 #[tokio::test]
 async fn mcp_guardrails_task_update_request() {
-	use protos::ext_mcp::authorization_error::Code;
-
 	use agentgateway::test_helpers::extmcpmock::{
 		closure_mock, pass_request, pass_response, reject_request,
 	};
+	use protos::ext_mcp::authorization_error::Code;
 
 	let extmcp_mock = closure_mock(
 		|req| {
@@ -7000,9 +6994,8 @@ async fn mcp_guardrails_fanout_runs_once_on_merged_muxed_result() {
 	use std::sync::atomic::{AtomicUsize, Ordering};
 	use std::sync::{Arc, Mutex};
 
-	use protos::ext_mcp::McpResponse;
-
 	use agentgateway::test_helpers::extmcpmock::{closure_mock, mutated_response_json, pass_request};
+	use protos::ext_mcp::McpResponse;
 
 	type Captured = Arc<Mutex<Option<(Vec<String>, Vec<String>)>>>;
 
@@ -7224,11 +7217,10 @@ async fn mcp_guardrails_fail_closed_on_grpc_error() {
 
 #[tokio::test]
 async fn mcp_guardrails_response_reject_surfaces_jsonrpc_error() {
-	use protos::ext_mcp::authorization_error::Code;
-
 	use agentgateway::test_helpers::extmcpmock::{
 		closure_mock, pass_request, pass_response, reject_response,
 	};
+	use protos::ext_mcp::authorization_error::Code;
 
 	let extmcp_mock = closure_mock(
 		|_| pass_request(),

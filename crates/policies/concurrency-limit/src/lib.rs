@@ -8,11 +8,10 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use agent_core::serdes::*;
 use agent_core::strng::{self, Strng};
 use dashmap::DashMap;
 use dashmap::mapref::entry::Entry;
-
-use agent_core::serdes::*;
 
 define_schema_aliases!();
 

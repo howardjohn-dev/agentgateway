@@ -1,4 +1,8 @@
 use agent_core::strng;
+use agentgateway::http::{Body, Response};
+use agentgateway::llm::custom::ProviderFormat;
+use agentgateway::proxy::request_builder::RequestBuilder;
+use agentgateway::types::agent::SimpleBackendReference;
 use http::{HeaderMap, HeaderName, HeaderValue, Method};
 use http_body_util::BodyExt;
 use serde_json::json;
@@ -9,10 +13,6 @@ use crate::proxymock::{
 	BIND_KEY, TestBind, basic_named_route, basic_route, custom_llm_backend, send_request_headers,
 	setup_proxy_test, simple_bind,
 };
-use agentgateway::http::{Body, Response};
-use agentgateway::llm::custom::ProviderFormat;
-use agentgateway::proxy::request_builder::RequestBuilder;
-use agentgateway::types::agent::SimpleBackendReference;
 
 async fn upstream() -> MockServer {
 	let server = MockServer::start().await;

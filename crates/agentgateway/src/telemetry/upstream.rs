@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+pub use agent_cel_runtime::upstream::{UpstreamCall, UpstreamRequest, UpstreamResponse};
 use bytes::Bytes;
 use http_body::Frame;
 
@@ -10,8 +11,6 @@ use crate::telemetry::log::AsyncLog;
 use crate::telemetry::metrics::OutboundCallLabels;
 #[cfg(test)]
 use crate::telemetry::metrics::{OutboundCallKind, OutboundCallSubtype};
-
-pub use agent_cel_runtime::upstream::{UpstreamCall, UpstreamRequest, UpstreamResponse};
 
 /// A recorded call, with the gRPC status that may still arrive in its response trailers.
 type RecordedCall = (UpstreamCall, AsyncLog<u8>);

@@ -72,9 +72,10 @@ impl Policy {
 mod tests {
 	use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-	use super::*;
 	use agent_cel_runtime::SourceContext;
 	use agent_core::TCPConnectionInfo;
+
+	use super::*;
 
 	fn policy(source: &str) -> Policy {
 		Policy {

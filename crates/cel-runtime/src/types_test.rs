@@ -1,9 +1,9 @@
+use agent_http::Body;
 use bytes::Bytes;
 use http::Method;
 use serde_json::json;
 
 use super::*;
-use agent_http::Body;
 
 #[tokio::test]
 async fn policy_snapshots_ignore_recording_but_logs_use_completed_output() {

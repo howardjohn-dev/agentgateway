@@ -7,14 +7,15 @@
 //! From the current SVID (the cert chain + private key) it builds, on demand, both a
 //! [`ServerConfig`] for terminating TLS on listeners and a [`ClientConfig`] for outbound mTLS to
 //! upstream backends.
+use std::collections::HashMap;
+use std::fmt;
+
 use ::spiffe::{TrustDomain, X509Context, X509Source, X509SourceUpdates, X509Svid};
+use agent_core::prelude::*;
 use rustls::client::danger::ServerCertVerifier;
 use rustls::server::danger::ClientCertVerifier;
 use rustls::{ClientConfig, ServerConfig};
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
-
-use agent_core::prelude::*;
-use std::{collections::HashMap, fmt};
 
 /// Configuration for the shared connection to the local SPIFFE Workload API.
 #[derive(serde::Serialize, Clone, Debug)]
@@ -637,10 +638,11 @@ fn svid_identity(
 // The SPIFFE Workload API is a Unix-domain-socket protocol, limited to unix.
 #[cfg(all(test, target_family = "unix"))]
 mod tests {
-	use super::*;
 	use agent_spiffe_test::*;
 	use rustls_pki_types::{ServerName, UnixTime};
 	use tokio::sync::mpsc;
+
+	use super::*;
 
 	#[test]
 	fn rotating_cache_hits_within_same_generation() {

@@ -3,15 +3,15 @@ mod egress;
 mod egress_actor_resolution;
 mod ingress;
 
-pub use egress::SubstrateEgress;
-pub use egress::{EgressRequestProtocol, EgressTlsMode, authorize_tls, reject_upgrade};
-pub use egress_actor_resolution::ActorIdentity;
-pub use egress_actor_resolution::EgressActorResolution;
-pub use ingress::SubstrateIngress;
+pub use egress::{
+	EgressRequestProtocol, EgressTlsMode, SubstrateEgress, authorize_tls, reject_upgrade,
+};
+pub use egress_actor_resolution::{ActorIdentity, EgressActorResolution};
 #[cfg(feature = "test-helpers")]
 pub use ingress::TARGET_ACTOR_HEADER;
 pub use ingress::{
-	STALE_ASSIGNMENT_HEADER, SubstrateRequestState, is_stale_assignment, stale_assignment_unavailable,
+	STALE_ASSIGNMENT_HEADER, SubstrateIngress, SubstrateRequestState, is_stale_assignment,
+	stale_assignment_unavailable,
 };
 
 const CACHE_CAPACITY: usize = 10_000;

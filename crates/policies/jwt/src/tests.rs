@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
+use agent_policy::testing::JsonCel;
 use itertools::Itertools;
 use serde_json::json;
 
 use super::testing::*;
 use super::{JWTValidationOptions, JwkError, Jwt, LocalJwtConfig, Mode, Provider, TokenError};
-use agent_policy::testing::JsonCel;
 
 type ProviderInfo = (&'static str, &'static str, &'static str);
 

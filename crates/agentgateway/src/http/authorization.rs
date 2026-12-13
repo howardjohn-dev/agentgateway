@@ -1,8 +1,8 @@
+pub use agent_policy_authorization::*;
 use serde::Serialize;
 
 use crate::proxy::ProxyError;
 use crate::{cel, http};
-pub use agent_policy_authorization::*;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct HTTPAuthorizationSet(RuleSets);

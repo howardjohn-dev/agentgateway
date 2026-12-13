@@ -1,8 +1,4 @@
 use agent_core::strng;
-use assert_matches::assert_matches;
-
-use super::{Extension, HboneAddress, TCPConnectionInfo, find_service_by_hostname};
-use crate::proxymock::{setup_proxy_test, simple_mock};
 use agentgateway::proxy::httpproxy;
 use agentgateway::store::LocalWorkload;
 use agentgateway::types::agent::Target;
@@ -10,6 +6,10 @@ use agentgateway::types::discovery::gatewayaddress::Destination;
 use agentgateway::types::discovery::{
 	GatewayAddress, Identity, InboundProtocol, NamespacedHostname, NetworkAddress, Service, Workload,
 };
+use assert_matches::assert_matches;
+
+use super::{Extension, HboneAddress, TCPConnectionInfo, find_service_by_hostname};
+use crate::proxymock::{setup_proxy_test, simple_mock};
 
 #[test]
 fn hbone_address_parsing() {

@@ -1,7 +1,8 @@
 use std::num::NonZeroU16;
 
-use super::*;
 use agent_http::tests_common::*;
+
+use super::*;
 
 #[test]
 fn redirection_test() {

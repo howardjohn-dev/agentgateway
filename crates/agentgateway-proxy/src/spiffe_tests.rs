@@ -1,17 +1,18 @@
+use std::sync::Arc;
+
 use agent_core::prelude::*;
 use agent_spiffe::SpiffeClient;
 use agent_spiffe_test::{TestCa, spawn_fake_workload_api, x509_svid_response};
-use agentgateway::http;
-use agentgateway::*;
-use std::sync::Arc;
+use agentgateway::{http, *};
 
 /// A `tls: spiffe` HTTPS listener bound to `*.example.com`, mirroring `proxymock::simple_bind`
 /// but serving HTTPS and sourcing its serving identity from SPIFFE.
 fn spiffe_https_bind() -> types::agent::BindSnapshot {
-	use crate::proxymock::{BIND_KEY, LISTENER_KEY};
 	use agentgateway::types::agent::{
 		Bind, BindProtocol, BindSnapshot, Listener, ListenerProtocol, ListenerSet,
 	};
+
+	use crate::proxymock::{BIND_KEY, LISTENER_KEY};
 
 	BindSnapshot {
 		bind: Arc::new(Bind {
@@ -39,8 +40,9 @@ fn spiffe_https_bind() -> types::agent::BindSnapshot {
 /// is rejected at the handshake.
 #[tokio::test]
 async fn spiffe_listener_requires_and_accepts_client_svid() {
-	use crate::proxymock::{BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock};
 	use agentgateway::proxy::request_builder::RequestBuilder;
+
+	use crate::proxymock::{BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock};
 
 	// The harness parses a config (which reads env vars); hold the env lock so config::tests
 	// that set env cannot race it.
@@ -108,8 +110,9 @@ async fn spiffe_listener_requires_and_accepts_client_svid() {
 /// gateway's trust domain bundle, even though a client certificate is offered.
 #[tokio::test]
 async fn spiffe_listener_rejects_foreign_client_cert() {
-	use crate::proxymock::{BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock};
 	use agentgateway::proxy::request_builder::RequestBuilder;
+
+	use crate::proxymock::{BIND_KEY, basic_route, setup_proxy_test_with_spiffe, simple_mock};
 
 	// See spiffe_listener_requires_and_accepts_client_svid: hold the env lock across the
 	// harness's config parse.

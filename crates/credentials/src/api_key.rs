@@ -1,12 +1,10 @@
 use std::hash::Hash;
 
 use ::cel::Value;
-
+use agent_core::serdes::*;
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Deserializer, Serializer};
 use subtle::ConstantTimeEq;
-
-use agent_core::serdes::*;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")] // Intentionally NOT deny_unknown_fields since we use flatten

@@ -5,13 +5,13 @@ use std::task::{Context, Poll};
 
 pub use Severity::*;
 use agent_core::prelude::*;
+use agent_core::strng::Strng as RouteKey;
+use agent_http::Request;
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::mpsc::{Receiver, Sender};
 
 use crate::{Executor, Expression};
-use agent_core::strng::Strng as RouteKey;
-use agent_http::Request;
 tokio::task_local! {
 		static ACTIVE: Option<DebugTracer>;
 }
@@ -821,9 +821,10 @@ impl DebugTracer {
 
 #[cfg(test)]
 mod tests {
+	use agent_http::Body;
+
 	use super::*;
 	use crate::{Executor, Expression};
-	use agent_http::Body;
 
 	#[tokio::test]
 	async fn scope_future_isolates_concurrent_captured_scopes() {

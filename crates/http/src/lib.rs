@@ -6,14 +6,13 @@ mod peekbody;
 mod recordbody;
 mod request;
 pub mod tests_common;
+pub use body::{Body, BodyContent, BodyExtension, BodyObserver, BodyTimeoutError, ReplayBodyState};
+pub use buflist::BufList;
+pub use recordbody::{RecordedBody, RecordedBodyHandle};
 pub use request::{
 	iter_request_cookies, modify_query_parameters, modify_req, modify_req_uri, query_parameter,
 	read_request_cookie, set_path_keep_query, strip_request_cookies_by_prefix,
 };
-
-pub use body::{Body, BodyContent, BodyExtension, BodyObserver, BodyTimeoutError, ReplayBodyState};
-pub use buflist::BufList;
-pub use recordbody::{RecordedBody, RecordedBodyHandle};
 
 pub type Error = axum_core::Error;
 pub type RawBody = axum_core::body::Body;

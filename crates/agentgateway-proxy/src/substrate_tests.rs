@@ -3,6 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use ::http::Method;
+use agent_core::strng;
+use agentgateway::http::substrate::{STALE_ASSIGNMENT_HEADER, TARGET_ACTOR_HEADER};
+use agentgateway::types::agent::{Backend, ResourceName};
 use protos::ateapi::control_server::{Control, ControlServer};
 use protos::ateapi::{
 	Actor, ActorStatus, EgressPolicy, GetActorEgressPolicyRequest, GetActorRequest,
@@ -13,9 +16,6 @@ use wiremock::matchers::{header, method};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::proxymock::{basic_named_route, send_request_headers, setup_proxy_test, simple_bind};
-use agent_core::strng;
-use agentgateway::http::substrate::{STALE_ASSIGNMENT_HEADER, TARGET_ACTOR_HEADER};
-use agentgateway::types::agent::{Backend, ResourceName};
 
 #[derive(Clone)]
 struct MockControl {

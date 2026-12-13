@@ -2,18 +2,18 @@
 use std::net::{IpAddr, Ipv4Addr};
 
 use ::http::Method;
-#[cfg(test)]
-use assert_matches::assert_matches;
-use divan::Bencher;
-use serde_json::json;
-
-use super::*;
 use agent_credentials::jwt;
 use agent_http::Body;
+#[cfg(test)]
+use assert_matches::assert_matches;
 use cel::RequestSnapshot;
 #[cfg(test)]
 use cel::SourceContext;
 use cel::mcp::{MCPInfo, ResourceId, ResourceType};
+use divan::Bencher;
+use serde_json::json;
+
+use super::*;
 
 fn create_policy_set(policies: Vec<&str>) -> PolicySet {
 	let mut policy_set = PolicySet::default();

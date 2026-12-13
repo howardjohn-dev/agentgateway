@@ -1,6 +1,10 @@
 use std::fmt;
 use std::time::Duration;
 
+use agent_core::serdes::*;
+use agent_policy_jwt_sign::jws::{JwtSigningAlg, SigningKey, signing_alg_from_proto};
+use agent_policy_jwt_sign::{jwt_claim_times, unix_timestamp_now};
+use agent_xds::proto::{ProtoError, agent as proto};
 use anyhow::Context;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
@@ -10,10 +14,6 @@ use secrecy::{ExposeSecret, SecretString};
 use tracing::warn;
 
 use crate::{CLIENT_ASSERTION_TYPE_JWT_BEARER, encode_client_secret_basic};
-use agent_core::serdes::*;
-use agent_policy_jwt_sign::jws::{JwtSigningAlg, SigningKey, signing_alg_from_proto};
-use agent_policy_jwt_sign::{jwt_claim_times, unix_timestamp_now};
-use agent_xds::proto::{ProtoError, agent as proto};
 
 // Keep privateKeyJwt assertions short-lived to limit replay exposure while
 // allowing reasonable clock skew and token endpoint latency.

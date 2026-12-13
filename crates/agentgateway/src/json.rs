@@ -1,10 +1,9 @@
+pub(crate) use agent_http::ParsedJson;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::http::Response;
 use crate::*;
-
-pub(crate) use agent_http::ParsedJson;
 
 pub fn traverse<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
 	if path.is_empty() {

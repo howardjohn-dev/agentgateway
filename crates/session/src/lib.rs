@@ -1,7 +1,8 @@
-use agent_core::serdes::*;
-use serde::{Serialize, Serializer};
 use std::net::SocketAddr;
 use std::sync::Arc;
+
+use agent_core::serdes::*;
+use serde::{Serialize, Serializer};
 
 define_schema_aliases!();
 
@@ -161,10 +162,9 @@ mod base64 {
 }
 
 mod aes {
+	use agent_crypto::aead::{AeadError, Aes256Gcm};
 	use base64::Engine;
 	use base64::engine::general_purpose::STANDARD;
-
-	use agent_crypto::aead::{AeadError, Aes256Gcm};
 
 	#[derive(Debug)]
 	pub struct Encoder {

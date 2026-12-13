@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+pub use agent_policy::HasExpressions;
 use http::HeaderMap;
 use serde::Serialize;
 
@@ -8,8 +9,6 @@ use crate::http::Response;
 use crate::proxy::httpproxy::PolicyClient;
 use crate::proxy::{ProxyError, dtrace};
 use crate::telemetry::log::RequestLog;
-
-pub use agent_policy::HasExpressions;
 
 pub trait PolicyExpressions {
 	fn register_expressions(&self, ctx: &mut ContextBuilder);

@@ -2,6 +2,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use agent_core::ErrorContext;
+use agent_core::serdes::*;
+use agent_credentials::{BackendAuthError, CLOUD_AUTH_TIMEOUT};
+use agent_discovery::Target;
 use anyhow::{Context, anyhow};
 use google_cloud_auth::credentials::{self, AccessTokenCredentials};
 use google_cloud_auth::errors::CredentialsError;
@@ -12,11 +16,6 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde_json::Value;
 use tracing::trace;
-
-use agent_core::ErrorContext;
-use agent_core::serdes::*;
-use agent_credentials::{BackendAuthError, CLOUD_AUTH_TIMEOUT};
-use agent_discovery::Target;
 
 define_schema_aliases!();
 

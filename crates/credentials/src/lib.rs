@@ -1,6 +1,4 @@
 mod secret;
-pub use secret::{SecretStringValue, secret_string_to_value};
-
 use std::borrow::Cow;
 
 use agent_core::prelude::*;
@@ -8,6 +6,7 @@ use agent_core::serdes::*;
 use agent_http::{HeaderValue, Request, StatusCode};
 use agent_policy::PolicyError;
 use cookie::Cookie;
+pub use secret::{SecretStringValue, secret_string_to_value};
 
 define_schema_aliases!();
 

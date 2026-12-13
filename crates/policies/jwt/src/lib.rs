@@ -2,18 +2,17 @@
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 
-use jsonwebtoken::jwk::{AlgorithmParameters, EllipticCurve, JwkSet, KeyAlgorithm};
-use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
-use secrecy::SecretString;
-use serde_json::{Map, Value};
-
 use agent_core::prelude::*;
 use agent_core::serdes::*;
 use agent_credentials::AuthorizationLocation;
 use agent_http::Request;
 use agent_policy::{PolicyCel, TraceSeverity, pol_result};
 use agent_resources::serdes;
+use jsonwebtoken::jwk::{AlgorithmParameters, EllipticCurve, JwkSet, KeyAlgorithm};
+use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
+use secrecy::SecretString;
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
 define_schema_aliases!();
 

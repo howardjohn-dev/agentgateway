@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use agent_core::prelude::*;
 use agent_core::serdes::*;
 use agent_http::{
@@ -8,8 +10,8 @@ use agent_policy::headers::{
 	HeaderMutationAction, HeaderOrPseudo, HeaderOrPseudoValue, RequestOrResponse,
 };
 use agent_policy::{Expression, PolicyCel, RequestAction, TraceSeverity as Severity, pol_result};
-use http::{response, uri::Scheme};
-use std::sync::Arc;
+use http::response;
+use http::uri::Scheme;
 
 define_schema_aliases!();
 

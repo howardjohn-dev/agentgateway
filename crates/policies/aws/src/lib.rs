@@ -3,20 +3,6 @@ use std::future::Future;
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime};
 
-use aws_config::sts::AssumeRoleProvider;
-use aws_config::{BehaviorVersion, SdkConfig};
-use aws_credential_types::Credentials;
-use aws_credential_types::provider::ProvideCredentials;
-use aws_credential_types::provider::error::CredentialsError;
-use aws_sigv4::http_request::{SignableBody, sign};
-use aws_sigv4::sign::v4::SigningParams;
-use aws_types::region::Region;
-use regex::Regex;
-use secrecy::{ExposeSecret, SecretString};
-use serde::Deserialize;
-use tokio::sync::{Mutex, OnceCell};
-use tracing::trace;
-
 use agent_cache::ExpiringCache;
 use agent_cel_runtime as cel;
 use agent_core::ErrorContext;
@@ -24,7 +10,20 @@ use agent_core::serdes::*;
 use agent_credentials::{BackendAuthError, CLOUD_AUTH_TIMEOUT};
 use agent_http as http;
 use agent_llm::bedrock::AwsRegion;
+use aws_config::sts::AssumeRoleProvider;
+use aws_config::{BehaviorVersion, SdkConfig};
+use aws_credential_types::Credentials;
+use aws_credential_types::provider::ProvideCredentials;
+use aws_credential_types::provider::error::CredentialsError;
+use aws_sigv4::http_request::{SignableBody, sign};
+use aws_sigv4::sign::v4::SigningParams;
 use aws_smithy_runtime_api::client::http::{HttpClient, SharedHttpClient};
+use aws_types::region::Region;
+use regex::Regex;
+use secrecy::{ExposeSecret, SecretString};
+use serde::Deserialize;
+use tokio::sync::{Mutex, OnceCell};
+use tracing::trace;
 
 define_schema_aliases!();
 
@@ -1137,10 +1136,10 @@ mod cache_key_tests {
 
 #[cfg(test)]
 mod resolve_tags_tests {
+	use agent_credentials::jwt::Claims;
 	use secrecy::SecretString;
 
 	use super::*;
-	use agent_credentials::jwt::Claims;
 
 	fn tag(key: &str, value: Option<&str>, expression: Option<&str>) -> AwsSessionTag {
 		AwsSessionTag {
@@ -1317,10 +1316,10 @@ mod resolve_tags_tests {
 
 #[cfg(test)]
 mod resolve_session_name_tests {
+	use agent_credentials::jwt::Claims;
 	use secrecy::SecretString;
 
 	use super::*;
-	use agent_credentials::jwt::Claims;
 
 	fn dynamic(expression: &str) -> AwsSessionName {
 		AwsSessionName::Dynamic {

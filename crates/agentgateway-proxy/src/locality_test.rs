@@ -11,10 +11,6 @@ use std::net::SocketAddr;
 use LoadBalancerMode::{Failover, Standard, Strict};
 use LoadBalancerScopes::{Node, Region, Zone};
 use agent_core::strng;
-use http::{Method, StatusCode};
-use wiremock::MockServer;
-
-use crate::proxymock::*;
 use agentgateway::store::{DiscoveryPreviousState, LocalWorkload};
 use agentgateway::types::agent::{
 	BackendReference, PathMatch, Route, RouteBackendReference, RouteMatch, RouteName,
@@ -23,6 +19,10 @@ use agentgateway::types::discovery::{
 	HealthStatus, LoadBalancer, LoadBalancerHealthPolicy, LoadBalancerMode, LoadBalancerScopes,
 	Locality, NamespacedHostname, Service, Workload,
 };
+use http::{Method, StatusCode};
+use wiremock::MockServer;
+
+use crate::proxymock::*;
 
 // ---------- tests ----------
 

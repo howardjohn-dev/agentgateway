@@ -5,19 +5,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ::http::Method;
-use http_body::Frame;
-use http_body_util::BodyExt;
-use hyper_util::client::legacy::Client;
-use protos::envoy::service::ext_proc::v3::{
-	BodySendMode as EnvoyBodySendMode, ProcessingMode, processing_mode, processing_response,
-};
-use serde_json::json;
-use tokio::sync::mpsc;
-use tokio::sync::mpsc::Sender;
-use tonic::Status;
-use wiremock::{Mock, MockServer, ResponseTemplate};
-
-use crate::proxymock::*;
 use agent_core::prelude::*;
 use agentgateway::cel::Expression;
 use agentgateway::http;
@@ -39,6 +26,19 @@ use agentgateway::types::agent::{
 	Target, TargetedPolicy,
 };
 use agentgateway::types::discovery::{AppProtocol, NamespacedHostname};
+use http_body::Frame;
+use http_body_util::BodyExt;
+use hyper_util::client::legacy::Client;
+use protos::envoy::service::ext_proc::v3::{
+	BodySendMode as EnvoyBodySendMode, ProcessingMode, processing_mode, processing_response,
+};
+use serde_json::json;
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::Sender;
+use tonic::Status;
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use crate::proxymock::*;
 
 // End-to-end request/response body mode behavior, including buffered and partial-buffered bodies.
 mod body_modes {
@@ -1823,16 +1823,16 @@ mod dynamic_metadata_flow {
 }
 
 mod dynamic_backend_target {
-	use tokio::io::{AsyncReadExt, AsyncWriteExt};
-	use tokio::net::{TcpListener, TcpStream};
-	use tokio::sync::oneshot;
-
-	use super::*;
 	use agentgateway::proxy::request_builder::RequestBuilder;
 	use agentgateway::types::agent::{
 		Backend, BackendTrafficPolicy, BackendWithPolicies, ResourceName, SimpleBackendReference,
 	};
 	use agentgateway::types::backend;
+	use tokio::io::{AsyncReadExt, AsyncWriteExt};
+	use tokio::net::{TcpListener, TcpStream};
+	use tokio::sync::oneshot;
+
+	use super::*;
 
 	struct WorkerTargetExtProc {
 		target: String,
@@ -3934,10 +3934,10 @@ mod header_mutations {
 }
 
 mod connect_authority_mutation {
+	use agentgateway::types::agent::{Backend, ResourceName};
 	use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 	use super::*;
-	use agentgateway::types::agent::{Backend, ResourceName};
 
 	#[derive(Clone)]
 	struct RewriteAuthorityExtProc {
@@ -5486,10 +5486,9 @@ mod metadata_context_and_attributes {
 			_headers: &HttpHeaders,
 			sender: &mpsc::Sender<Result<ProcessingResponse, Status>>,
 		) -> Result<(), Status> {
+			use agentgateway::test_helpers::extprocmock::request_header_response_with_dynamic_metadata;
 			use prost_wkt_types::value::Kind;
 			use prost_wkt_types::{Struct, Value};
-
-			use agentgateway::test_helpers::extprocmock::request_header_response_with_dynamic_metadata;
 
 			let metadata = Struct {
 				fields: [

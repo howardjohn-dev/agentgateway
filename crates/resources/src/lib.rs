@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agent_core::serdes::*;
 use anyhow::{Context, anyhow};
 use bytes::Bytes;
 use headers::{CacheControl, HeaderMapExt};
@@ -17,8 +18,6 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until};
 use tracing::{trace, warn};
-
-use agent_core::serdes::*;
 
 define_schema_aliases!();
 

@@ -1,13 +1,13 @@
 use std::convert::Infallible;
 
-use agent_policy::{PolicyContext, RequestPolicy, testing::JsonCel};
+use agent_http::{BufferLimit, Request, Response};
+use agent_policy::testing::JsonCel;
+use agent_policy::{PolicyContext, RequestPolicy};
 use bytes::Bytes;
 use http_body::Frame;
 use http_body_util::BodyExt;
 
 use super::*;
-use agent_http::BufferLimit;
-use agent_http::{Request, Response};
 
 fn request_with_body(body: agent_http::Body) -> Request {
 	::http::Request::builder()

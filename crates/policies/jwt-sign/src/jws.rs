@@ -1,11 +1,10 @@
 use std::fmt;
 
+use agent_core::serdes::apply;
+use agent_xds::proto::agent as proto;
 use anyhow::Context;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use serde::Serialize;
-
-use agent_core::serdes::apply;
-use agent_xds::proto::agent as proto;
 
 #[apply(schema_enum!)]
 #[derive(Default)]

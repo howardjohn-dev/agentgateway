@@ -1,13 +1,12 @@
 pub mod filters;
-pub use agent_policy_health as health;
-pub use agent_policy_timeout as timeout;
-
 pub use agent_http::bufferbody;
 pub use agent_policy_api_key::budget;
 pub use agent_policy_buffer as buffer;
 pub use agent_policy_concurrency_limit as concurrencylimit;
 pub use agent_policy_delay as delay;
+pub use agent_policy_health as health;
 pub use agent_policy_jwt as jwt;
+pub use agent_policy_timeout as timeout;
 #[cfg(test)]
 mod jwt_tests;
 pub use agent_policy_local_rate_limit as localratelimit;
@@ -41,8 +40,6 @@ pub use agent_policy_session::affinity as sessionaffinity;
 pub use agent_session as sessionpersistence;
 pub mod substrate;
 pub mod tests_common;
-pub use agent_policy_transformation as transformation_cel;
-
 pub use agent_http::{
 	Body, BodyContent, BodyInspection, BufferLimit, Error, PolicyResponse, RawBody, RecordedBody,
 	RecordedBodyHandle, Request, RequestBodyExt, Response, ResponseBodyExt, SyncResponse,
@@ -51,6 +48,7 @@ pub use agent_http::{
 	strip_request_cookies_by_prefix, x_headers,
 };
 pub use agent_policy_cors as cors;
+pub use agent_policy_transformation as transformation_cel;
 
 pub fn mark_sensitive_headers(req: &mut Request, configured: &[HeaderName]) {
 	for (name, value) in req.headers_mut() {
@@ -63,8 +61,6 @@ pub fn mark_sensitive_headers(req: &mut Request, configured: &[HeaderName]) {
 	}
 }
 
-pub use agent_http::version_str;
-
 use std::borrow::Cow;
 use std::fmt::{Debug, Formatter};
 
@@ -72,7 +68,7 @@ pub use ::http::uri::{Authority, Scheme};
 pub use ::http::{
 	HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header, status, uri,
 };
-pub use agent_http::{modify_req, modify_req_uri};
+pub use agent_http::{modify_req, modify_req_uri, version_str};
 pub use agent_policy::headers::{
 	HeaderMutationAction, HeaderOrPseudo, HeaderOrPseudoValue, RequestOrResponse,
 	get_pseudo_header_value, get_pseudo_or_header_value, get_request_pseudo_headers,

@@ -1,5 +1,4 @@
-use serde::ser::SerializeMap;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::sync::Arc;
 
 use agent_cel_runtime as cel;
 use agent_core::serdes::*;
@@ -8,7 +7,8 @@ use cel::dtrace::{
 	AuthorizationRuleResult,
 };
 use cel::{ContextBuilder, Executor};
-use std::sync::Arc;
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 define_schema_aliases!();
 

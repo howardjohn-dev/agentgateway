@@ -1,12 +1,10 @@
+pub use agent_policy_filters::*;
+
 use crate::http::{PolicyResponse, Response};
-use crate::proxy;
 use crate::proxy::ProxyError;
-use crate::store;
 use crate::telemetry::log::RequestLog;
 use crate::types::agent::SimpleBackendReference;
-use crate::{apply, schema};
-
-pub use agent_policy_filters::*;
+use crate::{apply, proxy, schema, store};
 
 impl store::ResponsePolicyTrait for HeaderModifier {
 	async fn apply(

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Instant;
 
+pub use agent_core::TCPConnectionInfo;
 use agent_hbone::RWStream;
 use hyper::upgrade::Upgraded;
 use hyper_util::client::legacy::connect::{Connected, Connection};
@@ -22,8 +23,6 @@ use crate::telemetry::metrics::{Metrics as TelemetryMetrics, TCPLabels};
 use crate::transport::rewind;
 use crate::transport::rewind::RewindSocket;
 use crate::types::frontend::TCP;
-
-pub use agent_core::TCPConnectionInfo;
 
 #[derive(Debug, Clone, Eq, PartialEq, Copy)]
 pub enum Alpn {

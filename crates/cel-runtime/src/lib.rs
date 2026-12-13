@@ -3,8 +3,9 @@
 
 use std::sync::OnceLock;
 
-pub use agent_policy::{Attributes, Error, Expression};
-pub use agent_policy::{de_duration_or_expression, value_as_byte_or_json};
+pub use agent_policy::{
+	Attributes, Error, Expression, de_duration_or_expression, value_as_byte_or_json,
+};
 use cel::Context;
 pub use cel::Value;
 pub use cel::types::dynamic::DynamicType;

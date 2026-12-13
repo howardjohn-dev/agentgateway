@@ -203,7 +203,6 @@ fn bedrock_chat_translation_follows_endpoint_selection() {
 #[tokio::test]
 async fn bedrock_chat_cache_convention_follows_upstream_format() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let backend_info = BackendInfo {
@@ -1268,7 +1267,6 @@ fn openai_response_passthrough_preserves_moderation_fields() {
 #[tokio::test]
 async fn openai_provider_normalizes_max_tokens_before_forwarding() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
@@ -1319,7 +1317,6 @@ async fn openai_provider_normalizes_max_tokens_before_forwarding() {
 async fn openai_provider_normalizes_max_tokens_after_model_alias() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
@@ -1378,7 +1375,6 @@ async fn openai_provider_normalizes_max_tokens_after_model_alias() {
 #[tokio::test]
 async fn openai_provider_preserves_max_tokens_for_non_gpt_models() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
@@ -1429,7 +1425,6 @@ async fn openai_provider_preserves_max_tokens_for_non_gpt_models() {
 async fn count_tokens_resolves_model_alias_once_for_upstream_request() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Anthropic(anthropic::Provider {
@@ -1484,7 +1479,6 @@ async fn count_tokens_resolves_model_alias_once_for_upstream_request() {
 async fn count_tokens_uses_native_endpoint_after_model_alias() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -1655,7 +1649,6 @@ fn gemini_count_tokens_request(uri: &str) -> ::http::Request<Body> {
 #[tokio::test]
 async fn gemini_count_tokens_passes_body_through_on_vertex() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -1705,7 +1698,6 @@ async fn gemini_count_tokens_passes_body_through_on_vertex() {
 async fn gemini_count_tokens_applies_model_alias_and_rewrites_upstream_path() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Gemini(gemini::Provider {
@@ -1766,7 +1758,6 @@ async fn gemini_count_tokens_applies_model_alias_and_rewrites_upstream_path() {
 #[tokio::test]
 async fn gemini_count_tokens_on_non_gemini_upstream_is_unsupported() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Anthropic(anthropic::Provider {
@@ -1861,7 +1852,6 @@ async fn bedrock_count_tokens(
 	endpoint_preference: bedrock::BedrockEndpointPreference,
 ) -> RequestResult {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::bedrock(bedrock::Provider {
@@ -1935,7 +1925,6 @@ async fn bedrock_mantle_count_tokens_forwards_native_request() {
 #[tokio::test]
 async fn vertex_anthropic_messages_prepares_vertex_body() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -1989,7 +1978,6 @@ async fn vertex_anthropic_messages_prepares_vertex_body() {
 #[tokio::test]
 async fn vertex_anthropic_fast_mode_keeps_speed_without_unsupported_beta() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Vertex(vertex::Provider {
@@ -2062,7 +2050,6 @@ async fn completions_to_anthropic_adds_fast_mode_beta_for_service_tier(
 	#[case] expected: &str,
 ) {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Anthropic(anthropic::Provider {
@@ -2139,7 +2126,6 @@ fn vertex_anthropic_drops_unsupported_beta_headers() {
 async fn provider_model_is_set_before_llm_transformations() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
@@ -2386,7 +2372,6 @@ async fn detect_final_transformations_skip_opaque_bodies() {
 async fn bedrock_transformed_provider_model_is_used_for_upstream_path() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::bedrock(bedrock::Provider {
@@ -2467,7 +2452,6 @@ async fn bedrock_transformed_provider_model_is_used_for_upstream_path() {
 #[tokio::test]
 async fn bedrock_provider_model_overrides_client_model() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let configured_model = "amazon.nova-pro-v1:0";
@@ -2531,7 +2515,6 @@ async fn bedrock_provider_model_overrides_client_model() {
 async fn llm_transformations_can_set_missing_model() {
 	use crate::http::auth::BackendInfo;
 	use crate::llm::policy::Policy;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::OpenAI(openai::Provider {
@@ -2621,7 +2604,6 @@ fn copilot_required_fields() {
 #[tokio::test]
 async fn copilot_anthropic_model_uses_messages_route() {
 	use crate::http::auth::BackendInfo;
-
 	use crate::types::agent::BackendTarget;
 
 	let provider = AIProvider::Copilot(copilot::Provider {

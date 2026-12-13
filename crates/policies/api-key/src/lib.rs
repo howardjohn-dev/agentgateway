@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+
 use agent_core::prelude::*;
 use agent_core::serdes::*;
 use agent_credentials::{AuthenticationError, AuthorizationLocation};
@@ -5,8 +7,6 @@ use agent_http::{Request, StatusCode};
 use agent_policy::{PolicyCel, TraceSeverity, pol_result};
 use budget::{Budget, BudgetLimitUnit, MatchedBudgets, NANODOLLARS_PER_USD};
 use rust_decimal::Decimal;
-use std::collections::HashMap;
-use std::collections::HashSet;
 
 define_schema_aliases!();
 

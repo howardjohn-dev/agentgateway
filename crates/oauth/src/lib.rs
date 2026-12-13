@@ -2,11 +2,10 @@
 
 use std::io::Write;
 
+use agent_core::serdes::*;
 use base64::prelude::BASE64_STANDARD;
 use base64::write::EncoderStringWriter;
 use secrecy::{ExposeSecret, SecretString};
-
-use agent_core::serdes::*;
 
 define_schema_aliases!();
 

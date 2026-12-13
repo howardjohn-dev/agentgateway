@@ -1,17 +1,16 @@
+use agent_core::serdes::*;
 use quick_cache::sync::Cache;
 use serde::de::Error as _;
 
-use agent_core::serdes::*;
-
 define_schema_aliases!();
 
+use std::sync::Arc;
+use std::time::Duration;
+
+use agent_http as http;
 use agent_http::Request;
 use agent_policy::{Expression, PolicyCel};
 use tracing::debug;
-
-use agent_http as http;
-use std::sync::Arc;
-use std::time::Duration;
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -326,8 +325,9 @@ impl agent_policy::RequestPolicy for RateLimits {
 
 #[cfg(test)]
 mod policy_tests {
-	use super::*;
 	use agent_policy::testing::JsonCel;
+
+	use super::*;
 
 	fn requests_limit(max: u64) -> RateLimit {
 		RateLimit::try_from(RateLimitSpec {
