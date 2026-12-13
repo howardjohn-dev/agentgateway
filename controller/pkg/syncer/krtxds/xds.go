@@ -9,12 +9,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	stdatomic "sync/atomic"
 	"time"
 
+	"github.com/agentgateway/krt"
 	"github.com/cespare/xxhash/v2"
 	envoycorev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	discovery "github.com/envoyproxy/go-control-plane/envoy/service/discovery/v3"
@@ -27,31 +31,36 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
-	"istio.io/istio/pilot/pkg/features"
-	istiogrpc "istio.io/istio/pilot/pkg/grpc"
-	"istio.io/istio/pilot/pkg/model"
-	"istio.io/istio/pilot/pkg/util/protoconv"
-	"istio.io/istio/pkg/env"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/maps"
-	"istio.io/istio/pkg/ptr"
-	"istio.io/istio/pkg/security"
-	"istio.io/istio/pkg/util/sets"
-	"istio.io/istio/pkg/xds"
 	"k8s.io/apimachinery/pkg/types"
 
-	_ "istio.io/istio/pkg/util/protomarshal" // Ensure we get the more efficient vtproto gRPC encoder
-
 	"github.com/agentgateway/agentgateway/controller/pkg/logging"
+	"github.com/agentgateway/agentgateway/controller/pkg/maps"
 	"github.com/agentgateway/agentgateway/controller/pkg/metrics"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
+	"github.com/agentgateway/agentgateway/controller/pkg/security"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/nack"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/protoconv"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 )
 
 var (
 	log                 = logging.New("krtxds")
 	agentGwXdsSubsystem = "xds"
-	xdsRejectsTotal     = metrics.NewCounter(
+	xdsInternalErrors   = metrics.NewCounter(metrics.CounterOpts{ //nolint:promlinter // Preserve the existing Pilot metric name.
+		Namespace: "pilot", Name: "total_xds_internal_errors",
+		Help: "Total number of internal XDS errors in pilot.",
+	}, nil)
+	xdsWriteTimeouts = metrics.NewCounter(metrics.CounterOpts{ //nolint:promlinter // Preserve the existing Pilot metric name.
+		Namespace: "pilot", Name: "xds_write_timeout",
+		Help: "Pilot XDS response write timeouts.",
+	}, nil)
+	xdsSendTime = metrics.NewHistogram(metrics.HistogramOpts{
+		Namespace: "pilot", Name: "xds_send_time",
+		Help:    "Total time in seconds Pilot takes to send generated configuration.",
+		Buckets: []float64{.01, .1, 1, 3, 5, 10, 20, 30},
+	}, nil)
+	xdsRejectsTotal = metrics.NewCounter(
 		metrics.CounterOpts{
 			Subsystem: agentGwXdsSubsystem,
 			Name:      "rejects_total",
@@ -199,47 +208,25 @@ func Collection[T IntoProto[TT], TT proto.Message](collection krt.Collection[T],
 	return PerGatewayCollection(collection, nil, krtopts)
 }
 
+func durationFromEnv(name string, fallback time.Duration) time.Duration {
+	if value, ok := os.LookupEnv(name); ok {
+		d, err := time.ParseDuration(value)
+		if err == nil {
+			return d
+		}
+		log.Warn("invalid duration, using default", "variable", name, "error", err)
+	}
+	return fallback
+}
+
 var (
-	DebounceAfter = env.Register(
-		"AGW_DEBOUNCE_AFTER",
-		10*time.Millisecond,
-		"The delay added to config/registry events for debouncing. This will delay the push by "+
-			"at least this interval. If no change is detected within this period, the push will happen, "+
-			" otherwise we'll keep delaying until things settle, up to a max of AGW_DEBOUNCE_MAX.",
-	).Get()
-
-	DebounceMax = env.Register(
-		"AGW_DEBOUNCE_MAX",
-		1*time.Second,
-		"The maximum amount of time to wait for events while debouncing. If events keep showing up with no breaks "+
-			"for this time, we'll trigger a push.",
-	).Get()
-
-	MaxConnectionAge = env.Register(
-		"AGW_XDS_MAX_CONNECTION_AGE",
-		time.Duration(0),
-		"The maximum time an xDS connection stays open before the server asks the client to reconnect. "+
-			"A value of zero allows connections of any age.",
-	).Get()
-
-	MaxConnectionAgeGrace = env.Register(
-		"AGW_XDS_MAX_CONNECTION_AGE_GRACE",
-		10*time.Second,
-		"The time allowed for in-flight xDS responses to finish after AGW_XDS_MAX_CONNECTION_AGE, "+
-			"before the connection is closed.",
-	).Get()
-
-	KeepaliveTime = env.Register(
-		"AGW_XDS_KEEPALIVE_TIME",
-		30*time.Second,
-		"The interval between keepalive pings the xDS server sends to detect dead clients.",
-	).Get()
-
-	KeepaliveTimeout = env.Register(
-		"AGW_XDS_KEEPALIVE_TIMEOUT",
-		10*time.Second,
-		"The time the xDS server waits for a keepalive ping ack before closing the connection.",
-	).Get()
+	DebounceAfter             = durationFromEnv("AGW_DEBOUNCE_AFTER", 10*time.Millisecond)
+	DebounceMax               = durationFromEnv("AGW_DEBOUNCE_MAX", time.Second)
+	MaxConnectionAge          = durationFromEnv("AGW_XDS_MAX_CONNECTION_AGE", 0)
+	MaxConnectionAgeGrace     = durationFromEnv("AGW_XDS_MAX_CONNECTION_AGE_GRACE", 10*time.Second)
+	KeepaliveTime             = durationFromEnv("AGW_XDS_KEEPALIVE_TIME", 30*time.Second)
+	KeepaliveTimeout          = durationFromEnv("AGW_XDS_KEEPALIVE_TIMEOUT", 10*time.Second)
+	enableUnsafeAssertions, _ = strconv.ParseBool(os.Getenv("UNSAFE_PILOT_ENABLE_RUNTIME_ASSERTIONS"))
 )
 
 // KeepaliveServerOptions configures gRPC keepalive and the optional connection age limit.
@@ -259,9 +246,19 @@ func KeepaliveServerOptions() []grpc.ServerOption {
 
 // NewDiscoveryServer creates a DiscoveryServer for agentgateway that sources data from KRT collections via registered generators
 func NewDiscoveryServer(debugger *krt.DebugHandler, nackPublisher *nack.Publisher, reg ...Registration) *DiscoveryServer {
+	// Keep the existing Pilot tuning knobs and CPU-based defaults.
+	defaultLimit := min(15+5*runtime.GOMAXPROCS(0), 100)
+	pushThrottle, err := strconv.Atoi(os.Getenv("PILOT_PUSH_THROTTLE"))
+	if err != nil || pushThrottle <= 0 {
+		pushThrottle = defaultLimit
+	}
+	requestLimit := float64(defaultLimit)
+	if limit, err := strconv.ParseFloat(os.Getenv("PILOT_MAX_REQUESTS_PER_SECOND"), 64); err == nil && limit > 0 {
+		requestLimit = limit
+	}
 	out := &DiscoveryServer{
-		concurrentPushLimit: make(chan struct{}, features.PushThrottle),
-		RequestRateLimit:    rate.NewLimiter(rate.Limit(features.RequestLimit), 1),
+		concurrentPushLimit: make(chan struct{}, pushThrottle),
+		RequestRateLimit:    rate.NewLimiter(rate.Limit(requestLimit), 1),
 		InboundUpdates:      atomic.NewInt64(0),
 		CommittedUpdates:    atomic.NewInt64(0),
 		pushChannel:         make(chan *PushRequest, 10),
@@ -284,13 +281,12 @@ func NewDiscoveryServer(debugger *krt.DebugHandler, nackPublisher *nack.Publishe
 	return out
 }
 
-// DiscoveryServer is Pilot's gRPC implementation for Envoy's xds APIs
+// DiscoveryServer serves registered KRT collections over delta xDS.
 type DiscoveryServer struct {
 	// Generators allow customizing the generated config, based on the client metadata.
 	// Key is the generator type - will match the Generator metadata to set the per-connection
 	// default generator, or the combination of Generator metadata and TypeUrl to select a
 	// different generator for a type.
-	// Normal istio clients use the default generator - will not be impacted by this.
 	Collections map[string]Generator
 
 	// concurrentPushLimit is a semaphore that limits the amount of concurrent XDS pushes.
@@ -333,7 +329,24 @@ type DiscoveryServer struct {
 	nackPublisher *nack.Publisher
 }
 
-// Proxy contains information about an specific instance of a proxy.
+// WatchedResource records a connection's subscriptions and ACK state for one type.
+type WatchedResource struct {
+	TypeUrl       string
+	ResourceNames sets.String
+	Wildcard      bool
+	NonceSent     string
+	NonceAcked    string
+	LastSendTime  time.Time
+	LastError     string
+	AlwaysRespond bool
+}
+
+type ResourceDelta struct {
+	Subscribed   sets.String
+	Unsubscribed sets.String
+}
+
+// Proxy contains information about a single proxy.
 // The Proxy is initialized when a client connects to XDS, and populated from
 // 'node' info in the protocol as well as data extracted from registries.
 //
@@ -346,11 +359,17 @@ type Proxy struct {
 	ID string
 
 	// WatchedResources contains the list of watched resources for the proxy, keyed by the DiscoveryRequest TypeUrl.
-	WatchedResources map[string]*model.WatchedResource
+	WatchedResources map[string]*WatchedResource
 }
 
 type Connection struct {
-	xds.Connection
+	id          string
+	peerAddr    string
+	connectedAt time.Time
+	stop        chan struct{}
+	initialized chan struct{}
+	pushChannel chan *Event
+	errorChan   chan error
 
 	// Original node metadata, to avoid unmarshal/marshal.
 	// This is included in internal events.
@@ -359,11 +378,19 @@ type Connection struct {
 	// proxy is the client to which this connection is established.
 	proxy *Proxy
 
-	// deltaStream is used for Delta XDS. Only one of deltaStream or stream will be set
 	deltaStream DeltaDiscoveryStream
 
 	deltaReqChan chan *discovery.DeltaDiscoveryRequest
 }
+
+// ID and Peer identify a client returned by DiscoveryServer.Clients.
+func (c *Connection) ID() string             { return c.id }
+func (c *Connection) Peer() string           { return c.peerAddr }
+func (c *Connection) ConnectedAt() time.Time { return c.connectedAt }
+
+// Stop asks the connection's serving loop to terminate.
+func (c *Connection) Stop() { close(c.stop) }
+
 type DeltaDiscoveryStream = discovery.AggregatedDiscoveryService_DeltaAggregatedResourcesServer
 
 // StreamAggregatedResources implements the ADS interface.
@@ -422,7 +449,7 @@ func (s *DiscoveryServer) StreamDeltas(stream DeltaDiscoveryStream) error {
 	// here. Prior to this explicit wait, we were implicitly waiting by receive() not sending to
 	// reqChannel and the connection not being enqueued for pushes to pushChannel until the
 	// initialization is complete.
-	<-con.InitializedCh()
+	<-con.initialized
 
 	for {
 		// Go select{} statements are not ordered; the same channel can be chosen many times.
@@ -436,9 +463,9 @@ func (s *DiscoveryServer) StreamDeltas(stream DeltaDiscoveryStream) error {
 				}
 			} else {
 				// Remote side closed connection or error processing the request.
-				return <-con.ErrorCh()
+				return <-con.errorChan
 			}
-		case <-con.StopCh():
+		case <-con.stop:
 			return nil
 		default:
 		}
@@ -454,17 +481,16 @@ func (s *DiscoveryServer) StreamDeltas(stream DeltaDiscoveryStream) error {
 				}
 			} else {
 				// Remote side closed connection or error processing the request.
-				return <-con.ErrorCh()
+				return <-con.errorChan
 			}
-		case ev := <-con.PushCh():
-			pushEv := ev.(*Event)
+		case <-con.stop:
+			return nil
+		case pushEv := <-con.pushChannel:
 			err := s.pushConnectionDelta(con, pushEv)
 			pushEv.Done()
 			if err != nil {
 				return err
 			}
-		case <-con.StopCh():
-			return nil
 		}
 	}
 }
@@ -475,7 +501,7 @@ func (s *DiscoveryServer) pushConnectionDelta(con *Connection, pushEv *Event) er
 
 	needsPush := s.ProxyNeedsPush(con.proxy, pushRequest)
 	if !needsPush {
-		log.Debug("skipping push, no updates required", "connection", con.ID())
+		log.Debug("skipping push, no updates required", "connection", con.id)
 		return nil
 	}
 
@@ -492,73 +518,89 @@ func (s *DiscoveryServer) pushConnectionDelta(con *Connection, pushEv *Event) er
 	return nil
 }
 
+// expectedDisconnect matches gRPC stream termination during normal client shutdown.
+func expectedDisconnect(err error) bool {
+	if errors.Is(err, io.EOF) {
+		return true
+	}
+	switch status.Code(err) {
+	case codes.Canceled, codes.DeadlineExceeded:
+		return true
+	case codes.Unavailable:
+		for _, message := range []string{"client disconnected", "error reading from server: EOF", "transport is closing"} {
+			if strings.Contains(err.Error(), message) {
+				return true
+			}
+		}
+	}
+	return strings.Contains(err.Error(), "stream terminated by RST_STREAM with error code: NO_ERROR") ||
+		strings.Contains(err.Error(), "received prior goaway: code: NO_ERROR")
+}
+
 func (s *DiscoveryServer) receiveDelta(con *Connection, id *types.NamespacedName) {
 	defer func() {
 		close(con.deltaReqChan)
-		close(con.ErrorCh())
+		close(con.errorChan)
 		// Close the initialized channel, if its not already closed, to prevent blocking the stream
 		select {
-		case <-con.InitializedCh():
+		case <-con.initialized:
 		default:
-			close(con.InitializedCh())
+			close(con.initialized)
 		}
 	}()
 	firstRequest := true
 	for {
 		req, err := con.deltaStream.Recv()
 		if err != nil {
-			if istiogrpc.GRPCErrorType(err) != istiogrpc.UnexpectedError {
-				log.Info("ADS: terminated", "peer", con.Peer(), "connection", con.ID())
+			if expectedDisconnect(err) {
+				log.Info("ADS: terminated", "peer", con.peerAddr, "connection", con.id)
 				return
 			}
-			con.ErrorCh() <- err
-			log.Error("ADS: terminated with error", "peer", con.Peer(), "connection", con.ID(), "error", err)
-			xds.TotalXDSInternalErrors.Increment()
+			con.errorChan <- err
+			log.Error("ADS: terminated with error", "peer", con.peerAddr, "connection", con.id, "error", err)
+			xdsInternalErrors.Inc()
 			return
 		}
 		// This should be only set for the first request. The node id may not be set - for example malicious clients.
 		if firstRequest {
 			firstRequest = false
 			if req.Node == nil || req.Node.Id == "" {
-				con.ErrorCh() <- status.New(codes.InvalidArgument, "missing node information").Err()
+				con.errorChan <- status.New(codes.InvalidArgument, "missing node information").Err()
 				return
 			}
 			if err := s.initConnection(req.Node, con, id); err != nil {
-				con.ErrorCh() <- err
+				con.errorChan <- err
 				return
 			}
 			defer s.closeConnection(con)
-			log.Info("ADS: new delta connection", "node", con.ID())
+			log.Info("ADS: new delta connection", "node", con.id)
 		}
 
 		select {
 		case con.deltaReqChan <- req:
 		case <-con.deltaStream.Context().Done():
-			log.Info("ADS: terminated with stream closed", "peer", con.Peer(), "connection", con.ID())
+			log.Info("ADS: terminated with stream closed", "peer", con.peerAddr, "connection", con.id)
 			return
 		}
 	}
 }
 
 func (conn *Connection) sendDelta(res *discovery.DeltaDiscoveryResponse) error {
-	sendResonse := func() error {
-		start := time.Now()
-		defer func() { xds.RecordSendTime(time.Since(start)) }()
-		return conn.deltaStream.Send(res)
-	}
-	err := sendResonse()
+	start := time.Now()
+	err := conn.deltaStream.Send(res)
+	xdsSendTime.Observe(time.Since(start).Seconds())
 	if err == nil {
-		conn.proxy.UpdateWatchedResource(res.TypeUrl, func(wr *model.WatchedResource) *model.WatchedResource {
+		conn.proxy.UpdateWatchedResource(res.TypeUrl, func(wr *WatchedResource) *WatchedResource {
 			if wr == nil {
-				wr = &model.WatchedResource{TypeUrl: res.TypeUrl}
+				wr = &WatchedResource{TypeUrl: res.TypeUrl}
 			}
 			wr.NonceSent = res.Nonce
 			wr.LastSendTime = time.Now()
 			return wr
 		})
 	} else if status.Convert(err).Code() == codes.DeadlineExceeded {
-		log.Info("timeout writing", "connection", conn.ID(), "type", GetShortType(res.TypeUrl))
-		xds.ResponseWriteTimeouts.Increment()
+		log.Info("timeout writing", "connection", conn.id, "type", GetShortType(res.TypeUrl))
+		xdsWriteTimeouts.Inc()
 	}
 	return err
 }
@@ -568,7 +610,7 @@ func (conn *Connection) sendDelta(res *discovery.DeltaDiscoveryResponse) error {
 // protection. Original code avoided the mutexes by doing both 'push' and 'process requests' in same thread.
 func (s *DiscoveryServer) processDeltaRequest(req *discovery.DeltaDiscoveryRequest, con *Connection) error {
 	stype := GetShortType(req.TypeUrl)
-	log.Debug("ADS: REQ resources", "type", stype, "connection", con.ID(), "subscribe", len(req.ResourceNamesSubscribe), "unsubscribe", len(req.ResourceNamesUnsubscribe), "nonce", req.ResponseNonce)
+	log.Debug("ADS: REQ resources", "type", stype, "connection", con.id, "subscribe", len(req.ResourceNamesSubscribe), "unsubscribe", len(req.ResourceNamesUnsubscribe), "nonce", req.ResponseNonce)
 
 	shouldRespond, err := shouldRespondDelta(con, req, s.nackPublisher)
 	if err != nil {
@@ -583,7 +625,7 @@ func (s *DiscoveryServer) processDeltaRequest(req *discovery.DeltaDiscoveryReque
 	request := &PushRequest{
 		IsFromRequest:           true,
 		InitialResourceVersions: req.InitialResourceVersions,
-		Delta: model.ResourceDelta{
+		Delta: ResourceDelta{
 			// Record sub/unsub, but drop synthetic wildcard info
 			Subscribed:   subs,
 			Unsubscribed: sets.New(req.ResourceNamesUnsubscribe...).Delete("*"),
@@ -616,7 +658,7 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 			hasWarnings = hasWarnings || diagnostic.Warn != ""
 		}
 		if hasWarnings {
-			log.Warn("ADS: CONFIG WARNING", "type", stype, "connection", con.ID(), "message", diagnostics)
+			log.Warn("ADS: CONFIG WARNING", "type", stype, "connection", con.id, "message", diagnostics)
 			xdsWarningsTotal.Inc()
 			if nackPublisher != nil {
 				nackPublisher.PublishWarning(AgentgatewayID(con.node), message)
@@ -627,9 +669,9 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 			if structured {
 				mlog = diagnostics
 			}
-			log.Warn("ADS: ACK ERROR", "type", stype, "connection", con.ID(), "code", errCode.String(), "message", mlog)
+			log.Warn("ADS: ACK ERROR", "type", stype, "connection", con.id, "code", errCode.String(), "message", mlog)
 			xdsRejectsTotal.Inc()
-			con.proxy.UpdateWatchedResource(request.TypeUrl, func(wr *model.WatchedResource) *model.WatchedResource {
+			con.proxy.UpdateWatchedResource(request.TypeUrl, func(wr *WatchedResource) *WatchedResource {
 				wr.LastError = message
 				return wr
 			})
@@ -648,7 +690,7 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 		}
 	}
 
-	log.Debug("ADS: REQUEST", "type", stype, "connection", con.ID(), "subscribe", request.ResourceNamesSubscribe, "unsubscribe", request.ResourceNamesUnsubscribe, "initial", request.InitialResourceVersions)
+	log.Debug("ADS: REQUEST", "type", stype, "connection", con.id, "subscribe", request.ResourceNamesSubscribe, "unsubscribe", request.ResourceNamesUnsubscribe, "initial", request.InitialResourceVersions)
 
 	// This can happen in two cases:
 	// 1. Envoy initially send request to Istiod
@@ -661,9 +703,9 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 		defer con.proxy.Unlock()
 
 		if len(request.InitialResourceVersions) > 0 {
-			log.Debug("ADS: RECONNECT", "type", stype, "connection", con.ID(), "nonce", request.ResponseNonce, "resources", len(request.InitialResourceVersions))
+			log.Debug("ADS: RECONNECT", "type", stype, "connection", con.id, "nonce", request.ResponseNonce, "resources", len(request.InitialResourceVersions))
 		} else {
-			log.Debug("ADS: INIT", "type", stype, "connection", con.ID(), "nonce", request.ResponseNonce)
+			log.Debug("ADS: INIT", "type", stype, "connection", con.id, "nonce", request.ResponseNonce)
 		}
 
 		res, wildcard, _ := deltaWatchedResources(nil, request)
@@ -673,7 +715,7 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 			// See the workload generator for more information on why we don't use this.
 			res = nil
 		}
-		con.proxy.WatchedResources[request.TypeUrl] = &model.WatchedResource{
+		con.proxy.WatchedResources[request.TypeUrl] = &WatchedResource{
 			TypeUrl:       request.TypeUrl,
 			ResourceNames: res,
 			Wildcard:      wildcard,
@@ -684,8 +726,7 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 	// If there is mismatch in the nonce, that is a case of expired/stale nonce.
 	// A nonce becomes stale following a newer nonce being sent to Envoy.
 	if request.ResponseNonce != "" && request.ResponseNonce != previousInfo.NonceSent {
-		log.Debug("ADS: REQ Expired nonce received", "type", stype, "connection", con.ID(), "received", request.ResponseNonce, "sent", previousInfo.NonceSent)
-		//xds.ExpiredNonce.With(typeTag.Value(v3.GetMetricType(request.TypeUrl))).Increment()
+		log.Debug("ADS: REQ Expired nonce received", "type", stype, "connection", con.id, "received", request.ResponseNonce, "sent", previousInfo.NonceSent)
 		return false, nil
 	}
 
@@ -698,7 +739,7 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 	var subChanged bool
 
 	// Update resource names, and record ACK if required.
-	con.proxy.UpdateWatchedResource(request.TypeUrl, func(wr *model.WatchedResource) *model.WatchedResource {
+	con.proxy.UpdateWatchedResource(request.TypeUrl, func(wr *WatchedResource) *WatchedResource {
 		wr.ResourceNames, _, subChanged = deltaWatchedResources(wr.ResourceNames, request)
 		if !spontaneousReq {
 			// Clear last error, we got an ACK.
@@ -716,7 +757,7 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 	// 2. subscribed resources changes from ACK.
 	if spontaneousReq && !subChanged || !spontaneousReq && subChanged {
 		log.Error("ADS: Subscribed resources check mismatch", "type", stype, "spontaneous", spontaneousReq, "sub_changed", subChanged)
-		if features.EnableUnsafeAssertions {
+		if enableUnsafeAssertions {
 			panic(fmt.Sprintf("ADS:%s: Subscribed resources check mismatch: %v vs %v", stype, spontaneousReq, subChanged))
 		}
 	}
@@ -727,20 +768,20 @@ func shouldRespondDelta(con *Connection, request *discovery.DeltaDiscoveryReques
 		// We should always respond "alwaysRespond" marked requests to let Envoy finish warming
 		// even though Nonce match and it looks like an ACK.
 		if alwaysRespond {
-			log.Info("ADS: FORCE RESPONSE for warming", "type", stype, "connection", con.ID())
+			log.Info("ADS: FORCE RESPONSE for warming", "type", stype, "connection", con.id)
 			return true, nil
 		}
 
-		log.Debug("ADS: ACK", "type", stype, "connection", con.ID(), "nonce", request.ResponseNonce)
+		log.Debug("ADS: ACK", "type", stype, "connection", con.id, "nonce", request.ResponseNonce)
 		return false, nil
 	}
-	log.Debug("ADS: RESOURCE CHANGE", "type", stype, "connection", con.ID(), "nonce", request.ResponseNonce)
+	log.Debug("ADS: RESOURCE CHANGE", "type", stype, "connection", con.id, "nonce", request.ResponseNonce)
 
 	return true, nil
 }
 
 // Push a Delta XDS resource for the given connection.
-func (s *DiscoveryServer) pushDeltaXds(con *Connection, w *model.WatchedResource, req *PushRequest) error {
+func (s *DiscoveryServer) pushDeltaXds(con *Connection, w *WatchedResource, req *PushRequest) error {
 	if w == nil {
 		log.Warn("no watched resource found")
 		return nil
@@ -766,7 +807,7 @@ func (s *DiscoveryServer) pushDeltaXds(con *Connection, w *model.WatchedResource
 		RemovedResources:  deletedRes,
 	}
 	if len(resp.RemovedResources) > 0 {
-		log.Debug("ADS: REMOVE", "type", GetShortType(w.TypeUrl), "node", con.ID(), "removed", resp.RemovedResources)
+		log.Debug("ADS: REMOVE", "type", GetShortType(w.TypeUrl), "node", con.id, "removed", resp.RemovedResources)
 	}
 
 	configSize := ResourceSize(resp)
@@ -798,7 +839,12 @@ func (s *DiscoveryServer) IsServerReady() bool {
 
 func newDeltaConnection(peerAddr string, stream DeltaDiscoveryStream) *Connection {
 	return &Connection{
-		Connection:   xds.NewConnection(peerAddr, nil),
+		peerAddr:     peerAddr,
+		connectedAt:  time.Now(),
+		stop:         make(chan struct{}),
+		initialized:  make(chan struct{}),
+		pushChannel:  make(chan *Event),
+		errorChan:    make(chan error, 1),
 		deltaStream:  stream,
 		deltaReqChan: make(chan *discovery.DeltaDiscoveryRequest, 1),
 	}
@@ -846,7 +892,7 @@ func deltaWatchedResources(existing sets.String, request *discovery.DeltaDiscove
 }
 
 // Clients returns all currently connected clients. This method can be safely called concurrently,
-// but care should be taken with the underlying objects (ie model.Proxy) to ensure proper locking.
+// but care should be taken with the underlying objects (e.g. Proxy) to ensure proper locking.
 // This method returns only fully initialized connections; for all connections, use AllClients
 func (s *DiscoveryServer) Clients() []*Connection {
 	s.adsClientsMutex.RLock()
@@ -854,7 +900,7 @@ func (s *DiscoveryServer) Clients() []*Connection {
 	clients := make([]*Connection, 0, len(s.adsClients))
 	for _, con := range s.adsClients {
 		select {
-		case <-con.InitializedCh():
+		case <-con.initialized:
 		default:
 			// Initialization not complete, skip
 			continue
@@ -908,9 +954,9 @@ func (s *DiscoveryServer) ProxyNeedsPush(proxy *Proxy, request *PushRequest) boo
 
 // watchedResourcesByOrder returns the ordered list of
 // watched resources for the proxy, ordered in accordance with known push order.
-func (conn *Connection) watchedResourcesByOrder(pushOrder []string) []*model.WatchedResource {
+func (conn *Connection) watchedResourcesByOrder(pushOrder []string) []*WatchedResource {
 	allWatched := conn.proxy.ShallowCloneWatchedResources()
-	ordered := make([]*model.WatchedResource, 0, len(allWatched))
+	ordered := make([]*WatchedResource, 0, len(allWatched))
 	// first add all known types, in order
 	pushOrderSet := sets.New(pushOrder...)
 	for _, tp := range pushOrder {
@@ -933,7 +979,7 @@ func (s *DiscoveryServer) initConnection(node *envoycorev3.Node, con *Connection
 	// Setup the initial proxy metadata
 	proxy := s.initProxyMetadata(node)
 	// First request so initialize connection id and start tracking it.
-	con.SetID(connectionID(proxy.ID))
+	con.id = connectionID(proxy.ID)
 	con.node = node
 	con.proxy = proxy
 
@@ -950,19 +996,19 @@ func (s *DiscoveryServer) initConnection(node *envoycorev3.Node, con *Connection
 	// a better choice, it introduces a race condition; If we complete initialization of a new push
 	// context between initializeProxy and addCon, we would not get any pushes triggered for the new
 	// push context, leading the proxy to have a stale state until the next full push.
-	s.addCon(con.ID(), con)
+	s.addCon(con.id, con)
 	// Register that initialization is complete. This triggers to calls that it is safe to access the
 	// proxy
-	defer con.MarkInitialized()
-	proxy.WatchedResources = map[string]*model.WatchedResource{}
+	defer close(con.initialized)
+	proxy.WatchedResources = map[string]*WatchedResource{}
 	return nil
 }
 
 func (s *DiscoveryServer) closeConnection(con *Connection) {
-	if con.ID() == "" {
+	if con.id == "" {
 		return
 	}
-	s.removeCon(con.ID())
+	s.removeCon(con.id)
 }
 
 func (s *DiscoveryServer) addCon(conID string, con *Connection) {
@@ -978,7 +1024,6 @@ func (s *DiscoveryServer) removeCon(conID string) {
 
 	if _, exist := s.adsClients[conID]; !exist {
 		log.Error("ADS: Removing connection for non-existing node", "node", conID)
-		//xds.TotalXDSInternalErrors.Increment()
 	} else {
 		delete(s.adsClients, conID)
 		//recordXDSClients(con.proxy.Metadata.IstioVersion, -1)
@@ -1048,12 +1093,7 @@ func (s *DiscoveryServer) sendPushes(stopCh <-chan struct{}) {
 			}
 
 			//proxiesQueueTime.Record(time.Since(push.Start).Seconds())
-			var closed <-chan struct{}
-			if client.deltaStream != nil {
-				closed = client.deltaStream.Context().Done()
-			} else {
-				closed = client.StreamDone()
-			}
+			closed := client.deltaStream.Context().Done()
 			go func() {
 				pushEv := &Event{
 					PushRequest: push,
@@ -1061,11 +1101,11 @@ func (s *DiscoveryServer) sendPushes(stopCh <-chan struct{}) {
 				}
 
 				select {
-				case client.PushCh() <- pushEv:
+				case client.pushChannel <- pushEv:
 					return
 				case <-closed: // grpc stream was closed
 					doneFunc()
-					log.Info("client closed connection", "id", client.ID())
+					log.Info("client closed connection", "id", client.id)
 				}
 			}()
 		}
@@ -1222,7 +1262,7 @@ func connectionID(node string) string {
 
 // Generator computes the resources to send to a connection for one type.
 type Generator interface {
-	GenerateDeltas(req *PushRequest, w *model.WatchedResource, gw types.NamespacedName) (model.Resources, model.DeletedResources, error)
+	GenerateDeltas(req *PushRequest, w *WatchedResource, gw types.NamespacedName) ([]*discovery.Resource, []string, error)
 }
 
 type CollectionGenerator struct {
@@ -1237,9 +1277,9 @@ type CollectionGenerator struct {
 // Incoming requests may be for VIP or Pod IP addresses. However, all responses are Workload resources, which are pod based.
 // This means subscribing to a VIP may end up pushing many resources of different name than the request.
 // On-demand clients are expected to handle this (for wildcard, this is not applicable, as they don't specify any resources at all).
-func (e CollectionGenerator) GenerateDeltas(req *PushRequest, w *model.WatchedResource, gw types.NamespacedName) (model.Resources, model.DeletedResources, error) {
+func (e CollectionGenerator) GenerateDeltas(req *PushRequest, w *WatchedResource, gw types.NamespacedName) ([]*discovery.Resource, []string, error) {
 	if req.IsRequest() {
-		res := make(model.Resources, 0)
+		res := make([]*discovery.Resource, 0)
 		toDeleted := req.Delta.Subscribed
 		for _, r := range e.Col.List() {
 			if !r.IsForGateway(gw) {
@@ -1324,7 +1364,7 @@ type PushRequest struct {
 
 	// Delta defines the resources that were added or removed as part of this push request.
 	// This is set only on requests from the client which change the set of resources they (un)subscribe from.
-	Delta xds.ResourceDelta
+	Delta ResourceDelta
 }
 
 func (r PushRequest) IsRequest() bool {
@@ -1403,7 +1443,7 @@ type Event struct {
 	Done func()
 }
 
-func (node *Proxy) UpdateWatchedResource(typeURL string, updateFn func(*model.WatchedResource) *model.WatchedResource) {
+func (node *Proxy) UpdateWatchedResource(typeURL string, updateFn func(*WatchedResource) *WatchedResource) {
 	node.Lock()
 	defer node.Unlock()
 	r := node.WatchedResources[typeURL]
@@ -1421,7 +1461,7 @@ func (node *Proxy) DeleteWatchedResource(typeURL string) {
 	delete(node.WatchedResources, typeURL)
 }
 
-func (node *Proxy) AddOrUpdateWatchedResource(r *model.WatchedResource) {
+func (node *Proxy) AddOrUpdateWatchedResource(r *WatchedResource) {
 	if r == nil {
 		return
 	}
@@ -1441,7 +1481,7 @@ func (node *Proxy) GetWatchedResourceTypes() sets.String {
 	return ret
 }
 
-func (node *Proxy) GetWatchedResource(typeURL string) *model.WatchedResource {
+func (node *Proxy) GetWatchedResource(typeURL string) *WatchedResource {
 	node.RLock()
 	defer node.RUnlock()
 
@@ -1449,17 +1489,17 @@ func (node *Proxy) GetWatchedResource(typeURL string) *model.WatchedResource {
 }
 
 // ShallowCloneWatchedResources clones the watched resources, both the keys and values are shallow copy.
-func (node *Proxy) ShallowCloneWatchedResources() map[string]*model.WatchedResource {
+func (node *Proxy) ShallowCloneWatchedResources() map[string]*WatchedResource {
 	node.RLock()
 	defer node.RUnlock()
 	return maps.Clone(node.WatchedResources)
 }
 
 // DeepCloneWatchedResources clones the watched resources
-func (node *Proxy) DeepCloneWatchedResources() map[string]model.WatchedResource {
+func (node *Proxy) DeepCloneWatchedResources() map[string]WatchedResource {
 	node.RLock()
 	defer node.RUnlock()
-	m := make(map[string]model.WatchedResource, len(node.WatchedResources))
+	m := make(map[string]WatchedResource, len(node.WatchedResources))
 	for k, v := range node.WatchedResources {
 		m[k] = *v
 	}

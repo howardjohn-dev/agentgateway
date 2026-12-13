@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/gomega/matchers"
 )
 

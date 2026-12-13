@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"istio.io/istio/pilot/test/util"
+	"github.com/agentgateway/agentgateway/controller/test/golden"
 )
 
 func TestOpenAIPricing(t *testing.T) {
@@ -25,5 +25,5 @@ func TestOpenAIPricing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	util.CompareContent(t, got, "testdata/openai-pricing.golden.json")
+	golden.CompareContent(t, got, "testdata/openai-pricing.golden.json")
 }

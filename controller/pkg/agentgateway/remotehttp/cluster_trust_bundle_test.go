@@ -4,9 +4,8 @@ import (
 	"crypto/x509"
 	"testing"
 
+	"github.com/agentgateway/krt"
 	"github.com/stretchr/testify/require"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/test"
 	certificatesv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
@@ -15,6 +14,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/policyselection"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/remotehttp"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/testutils"
+	"github.com/agentgateway/agentgateway/controller/test"
 )
 
 const testTrustBundleName = "example.com:ca:primary-bundle"

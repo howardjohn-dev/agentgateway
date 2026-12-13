@@ -6,16 +6,16 @@ import (
 	"log/slog"
 	"strings"
 
-	"istio.io/istio/pkg/ptr"
-	"istio.io/istio/pkg/slices"
+	client "github.com/agentgateway/krt/kube/object"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/reporter"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
+	"github.com/agentgateway/agentgateway/controller/pkg/slices"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
 

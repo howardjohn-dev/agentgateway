@@ -18,7 +18,6 @@ tool (
 	helm.sh/helm/v4/cmd/helm
 	istio.io/tools/cmd/protoc-gen-golang-jsonshim
 	k8s.io/code-generator/cmd/applyconfiguration-gen
-	k8s.io/code-generator/cmd/client-gen
 	k8s.io/code-generator/cmd/register-gen
 	k8s.io/kube-openapi/cmd/openapi-gen
 	sigs.k8s.io/controller-tools/cmd/controller-gen

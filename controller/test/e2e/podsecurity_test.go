@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	istioassert "istio.io/istio/pkg/test/util/assert"
-
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	e2e "github.com/agentgateway/agentgateway/controller/test/e2e"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
@@ -86,5 +85,5 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
 `, installation.InstallNamespace)
-	istioassert.NoError(t, installation.ClusterContext.Client.ApplyYAMLContents("", nsYaml))
+	assert.NoError(t, installation.ClusterContext.ApplyYAML(t.Context(), nsYaml))
 }

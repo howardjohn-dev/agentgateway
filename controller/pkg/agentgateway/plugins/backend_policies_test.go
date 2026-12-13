@@ -3,9 +3,8 @@ package plugins
 import (
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
-
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 func backendTLSPolicy(tls *agentgateway.BackendTLS) *agentgateway.AgentgatewayPolicy {

@@ -1,12 +1,13 @@
 package meshconfig
 
 import (
-	"istio.io/istio/pilot/pkg/serviceregistry/ambient"
-	"istio.io/istio/pkg/config/mesh"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/ptr"
+	"github.com/agentgateway/krt"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/agentgateway/agentgateway/controller/pkg/ambient"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/mesh"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
 )
 
 // NewSingleton builds a krt singleton tracking the revisioned Istio mesh config

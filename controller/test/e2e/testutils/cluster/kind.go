@@ -5,8 +5,8 @@ package cluster
 import (
 	"os"
 
-	kubelib "istio.io/istio/pkg/kube"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
@@ -43,16 +43,15 @@ func MustKindContextWithScheme(clusterName string, scheme *runtime.Scheme) *Cont
 		panic(err)
 	}
 
-	istio, err := kubelib.NewCLIClient(kubelib.NewClientConfigForRestConfig(restCfg))
+	kube, err := kubernetes.NewForConfig(restCfg)
 	if err != nil {
 		panic(err)
 	}
-	istio.SetDefaultApplyNamespace("default")
 
 	return &Context{
 		Name:             clusterName,
 		KubeContext:      kubeCtx,
 		ControllerClient: clt,
-		Client:           istio,
+		Kube:             kube,
 	}
 }

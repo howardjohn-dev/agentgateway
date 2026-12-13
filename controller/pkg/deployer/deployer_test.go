@@ -6,10 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"istio.io/istio/pkg/config/schema/gvk"
-	"istio.io/istio/pkg/test"
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/util/smallset"
+	client "github.com/agentgateway/krt/kube/object"
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
@@ -21,15 +18,18 @@ import (
 	dynamicclient "k8s.io/client-go/dynamic"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/tools/cache"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient"
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient/fake"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/schema/gvk"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/collections"
 	"github.com/agentgateway/agentgateway/controller/pkg/schemes"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/smallset"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
+	"github.com/agentgateway/agentgateway/controller/test"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 var scheme = schemes.DefaultScheme()

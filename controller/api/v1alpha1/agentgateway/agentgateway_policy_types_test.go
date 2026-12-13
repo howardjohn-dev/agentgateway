@@ -7,12 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"istio.io/istio/pkg/ptr"
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/test/util/tmpl"
 	"sigs.k8s.io/yaml"
 
 	apitests "github.com/agentgateway/agentgateway/controller/api/tests"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 // frontendConnectionFields are the Frontend policy fields resolved at the bind
@@ -103,11 +102,11 @@ spec:
 		}
 		t.Run(name, func(t *testing.T) {
 			// port targeting is allowed.
-			res := tmpl.EvaluateOrFail(t, tm, map[string]any{"body": body, "port": true})
-			assert.NoError(t, v.ValidateCustomResourceYAML(res, nil))
+			res := apitests.RenderTemplate(t, tm, map[string]any{"body": body, "port": true})
+			assert.NoError(t, v.ValidateCustomResourceYAML(res))
 			// listener (sectionName) targeting is rejected.
-			res = tmpl.EvaluateOrFail(t, tm, map[string]any{"body": body, "port": false})
-			if err := v.ValidateCustomResourceYAML(res, nil); err == nil {
+			res = apitests.RenderTemplate(t, tm, map[string]any{"body": body, "port": false})
+			if err := v.ValidateCustomResourceYAML(res); err == nil {
 				t.Fatalf("expected listener targeting of frontend.%s to be rejected", name)
 			}
 		})

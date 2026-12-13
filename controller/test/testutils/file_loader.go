@@ -10,13 +10,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	client "github.com/agentgateway/krt/kube/object"
 	"github.com/ghodss/yaml"
-	"istio.io/istio/pkg/config/crd"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
+
+	apitests "github.com/agentgateway/agentgateway/controller/api/tests"
 )
 
 var ErrNoFilesFound = errors.New("no k8s files found")
@@ -24,18 +25,18 @@ var ErrNoFilesFound = errors.New("no k8s files found")
 // FileContentTransformer is a function that transforms a file's contents
 type FileContentTransformer func(content string) string
 
-func LoadFromFiles(filename string, scheme *runtime.Scheme, validator *crd.Validator) ([]client.Object, error) {
+func LoadFromFiles(filename string, scheme *runtime.Scheme, validator *apitests.Validator) ([]client.Object, error) {
 	return LoadFromFileWithTransform(filename, scheme, validator, nil)
 }
 
-func LoadFromBytes(contents []byte, scheme *runtime.Scheme, validator *crd.Validator) ([]client.Object, error) {
+func LoadFromBytes(contents []byte, scheme *runtime.Scheme, validator *apitests.Validator) ([]client.Object, error) {
 	return LoadFromBytesWithTransform(contents, scheme, validator, nil)
 }
 
 func LoadFromFileWithTransform(
 	filename string,
 	scheme *runtime.Scheme,
-	validator *crd.Validator,
+	validator *apitests.Validator,
 	transformer FileContentTransformer,
 ) ([]client.Object, error) {
 	fileOrDir, err := os.Stat(filename)
@@ -84,7 +85,7 @@ func LoadFromFileWithTransform(
 func LoadFromBytesWithTransform(
 	contents []byte,
 	scheme *runtime.Scheme,
-	validator *crd.Validator,
+	validator *apitests.Validator,
 	transformer FileContentTransformer,
 ) ([]client.Object, error) {
 	objs, err := parseBytes(contents, scheme, validator, transformer)
@@ -115,7 +116,7 @@ func clientObjects(objs []runtime.Object) ([]client.Object, error) {
 func parseFile(
 	filename string,
 	scheme *runtime.Scheme,
-	validator *crd.Validator,
+	validator *apitests.Validator,
 	transformer FileContentTransformer,
 ) ([]runtime.Object, error) {
 	file, err := os.ReadFile(filename)
@@ -128,7 +129,7 @@ func parseFile(
 func parseBytes(
 	contents []byte,
 	scheme *runtime.Scheme,
-	validator *crd.Validator,
+	validator *apitests.Validator,
 	transformer FileContentTransformer,
 ) ([]runtime.Object, error) {
 	file := contents
@@ -173,7 +174,7 @@ func parseBytes(
 			continue
 		}
 
-		if err := validator.ValidateCustomResourceYAML(string(objYaml), nil); err != nil {
+		if err := validator.ValidateCustomResourceYAML(string(objYaml)); err != nil {
 			return nil, err
 		}
 

@@ -10,25 +10,18 @@ import (
 	"slices"
 	"strings"
 
-	"istio.io/istio/pkg/test"
-	istioassert "istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/test/util/yml"
+	client "github.com/agentgateway/krt/kube/object"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/serializer/yaml"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	apitests "github.com/agentgateway/agentgateway/controller/api/tests"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/fsutils"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/assertions"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
-
-var decUnstructured = yaml.NewDecodingSerializer(unstructured.UnstructuredJSONScheme)
 
 func (s *Test) applyYAML(contents ...string) {
 	yaml := strings.Join(contents, "\n---\n")
@@ -36,9 +29,9 @@ func (s *Test) applyYAML(contents ...string) {
 	if len(contents) > 0 {
 		done = traceStep(s, "applied YAML %q", yaml)
 	}
-	err := s.TestInstallation.ClusterContext.Client.ApplyYAMLContents("", contents...)
+	err := s.TestInstallation.ClusterContext.ApplyYAML(s.Ctx, contents...)
 	if err != nil {
-		istioassert.NoError(s, fmt.Errorf("failed to apply YAML %q: %w", yaml, err))
+		assert.NoError(s, fmt.Errorf("failed to apply YAML %q: %w", yaml, err))
 	}
 	done()
 
@@ -51,8 +44,8 @@ func (s *Test) applyManifests(manifests ...string) {
 	if len(manifests) > 0 {
 		done = traceStep(s, "applied manifests %v", manifestNames(manifests))
 	}
-	err := s.TestInstallation.ClusterContext.Client.ApplyYAMLFiles("", manifests...)
-	istioassert.NoError(s, err)
+	err := s.TestInstallation.ClusterContext.ApplyYAMLFiles(s.Ctx, manifests...)
+	assert.NoError(s, err)
 	done()
 
 	s.waitForResources(s.loadManifestResources(manifests...))
@@ -157,48 +150,19 @@ func manifestNames(manifests []string) []string {
 	return names
 }
 
-func stripNamespaceResources(t test.Failer, contents ...string) string {
-	cfgs := []string{}
-	for _, data := range contents {
-		for _, yml := range yml.SplitString(data) {
-			obj := &unstructured.Unstructured{}
-			_, gvk, err := decUnstructured.Decode([]byte(yml), nil, obj)
-			if runtime.IsMissingKind(err) {
-				continue
-			}
-			istioassert.NoError(t, err)
-			if gvk.Kind != "Namespace" {
-				cfgs = append(cfgs, yml)
-			}
-		}
-	}
-
-	return strings.Join(cfgs, "\n---\n")
-}
-
 func (s *Test) deleteManifests(manifests ...string) {
 	manifests = interceptManifestFiles(s, s.TestInstallation.GeneratedFiles.TempDir, manifests...)
 	contents := []string{}
 	for _, manifest := range manifests {
 		data, err := os.ReadFile(manifest)
-		istioassert.NoError(s, err)
+		assert.NoError(s, err)
 		contents = append(contents, string(data))
 	}
-	nf := stripNamespaceResources(s, contents...)
-	fp := filepath.Join(s.TestInstallation.GeneratedFiles.TempDir, "delete_manifests.yaml")
-	istioassert.NoError(s, os.WriteFile(fp, []byte(nf), 0o644)) //nolint:gosec // G306: Golden test file can be readable
-
-	err := s.TestInstallation.ClusterContext.Client.DeleteYAMLFiles("", fp)
-	istioassert.NoError(s, err)
+	s.deleteYAML(contents...)
 }
 
 func (s *Test) deleteYAML(contents ...string) {
-	nf := stripNamespaceResources(s, contents...)
-	fp := filepath.Join(s.TestInstallation.GeneratedFiles.TempDir, "delete_manifests.yaml")
-	istioassert.NoError(s, os.WriteFile(fp, []byte(nf), 0o644)) //nolint:gosec // G306: Golden test file can be readable
-
-	err := s.TestInstallation.ClusterContext.Client.DeleteYAMLFiles("", fp)
-	istioassert.NoError(s, err)
+	assert.NoError(s, s.TestInstallation.ClusterContext.DeleteYAML(s.Ctx, contents...))
 }
 
 func (s *Test) setupHelpers() {
@@ -210,7 +174,7 @@ func (s *Test) loadManifestResources(manifests ...string) []client.Object {
 	var resources []client.Object
 	for _, manifest := range manifests {
 		objs, err := testutils.LoadFromFiles(manifest, s.TestInstallation.ClusterContext.ControllerClient.Scheme(), s.validator)
-		istioassert.NoError(s, err)
+		assert.NoError(s, err)
 		resources = append(resources, objs...)
 	}
 	return resources
@@ -220,7 +184,7 @@ func (s *Test) loadYAMLResources(contents ...string) []client.Object {
 	var resources []client.Object
 	for _, data := range contents {
 		objs, err := testutils.LoadFromBytes([]byte(data), s.TestInstallation.ClusterContext.ControllerClient.Scheme(), s.validator)
-		istioassert.NoError(s, err)
+		assert.NoError(s, err)
 		resources = append(resources, objs...)
 	}
 	return resources

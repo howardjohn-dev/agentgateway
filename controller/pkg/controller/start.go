@@ -9,12 +9,10 @@ import (
 	"net/http"
 	"strings"
 
-	"istio.io/istio/pkg/kube/krt"
+	"github.com/agentgateway/krt"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/rest"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/manager"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	apisettings "github.com/agentgateway/agentgateway/controller/api/settings"
@@ -24,6 +22,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/remotehttp"
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer"
+	"github.com/agentgateway/agentgateway/controller/pkg/manager"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer"
@@ -53,7 +52,7 @@ type CertificateWatcher interface {
 	RegisterCallback(func(tls.Certificate))
 }
 
-var setupLog = ctrl.Log.WithName("setup")
+var setupLog = slog.With("component", "setup")
 
 type StartConfig struct {
 	Manager                  manager.Manager
@@ -96,7 +95,7 @@ type StartConfig struct {
 type ControllerBuilder struct {
 	agwSyncer *syncer.Syncer
 	cfg       StartConfig
-	mgr       ctrl.Manager
+	mgr       manager.Manager
 }
 
 func NewControllerBuilder(ctx context.Context, cfg StartConfig) (*ControllerBuilder, error) {
@@ -125,7 +124,7 @@ func NewControllerBuilder(ctx context.Context, cfg StartConfig) (*ControllerBuil
 	)
 
 	if err := cfg.Manager.Add(agwSyncer); err != nil {
-		setupLog.Error(err, "unable to add agentgateway Syncer runnable")
+		setupLog.Error("unable to add agentgateway Syncer runnable", "error", err)
 		return nil, err
 	}
 
@@ -140,7 +139,7 @@ func NewControllerBuilder(ctx context.Context, cfg StartConfig) (*ControllerBuil
 		cfg.AgwCollections.Settings.EnableXBackend,
 	)
 	if err := cfg.Manager.Add(agwStatusSyncer); err != nil {
-		setupLog.Error(err, "unable to add agentgateway StatusSyncer runnable")
+		setupLog.Error("unable to add agentgateway StatusSyncer runnable", "error", err)
 		return nil, err
 	}
 
@@ -159,7 +158,7 @@ func NewControllerBuilder(ctx context.Context, cfg StartConfig) (*ControllerBuil
 		}
 		return nil
 	}); err != nil {
-		setupLog.Error(err, "failed setting up healthz")
+		setupLog.Error("failed setting up healthz", "error", err)
 	}
 
 	return cb, nil
@@ -247,7 +246,7 @@ func (c *ControllerBuilder) Build() (*syncer.Syncer, error) {
 		c.cfg.HelmValuesGeneratorOverride,
 		c.cfg.GatewayControllerExtension,
 	); err != nil {
-		setupLog.Error(err, "unable to create gateway controller")
+		setupLog.Error("unable to create gateway controller", "error", err)
 		return nil, err
 	}
 

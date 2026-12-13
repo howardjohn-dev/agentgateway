@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
@@ -11,22 +12,15 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/go-logr/logr"
+	"github.com/agentgateway/krt"
+	"github.com/agentgateway/krt/kclient"
 	"github.com/soheilhy/cmux"
-	"istio.io/istio/pkg/kube"
-	"istio.io/istio/pkg/kube/kclient"
-	"istio.io/istio/pkg/kube/krt"
-	istiolog "istio.io/istio/pkg/log"
-	"istio.io/istio/pkg/security"
-	"istio.io/istio/pkg/util/sets"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/cache"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/manager"
-	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	"k8s.io/klog/v2"
 
 	apisettings "github.com/agentgateway/agentgateway/controller/api/settings"
 	"github.com/agentgateway/agentgateway/controller/pkg/admin"
@@ -40,13 +34,15 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/controller"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer"
 	"github.com/agentgateway/agentgateway/controller/pkg/logging"
+	"github.com/agentgateway/agentgateway/controller/pkg/manager"
 	"github.com/agentgateway/agentgateway/controller/pkg/metrics"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk"
 	pluginsdkcol "github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/collections"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
-	_ "github.com/agentgateway/agentgateway/controller/pkg/schemes"
+	"github.com/agentgateway/agentgateway/controller/pkg/security"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/krtxds"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/kubeutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/namespaces"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
@@ -68,7 +64,7 @@ type Options struct {
 	HelmValuesGeneratorOverride func(inputs *deployer.Inputs) deployer.HelmValuesGenerator
 	XDSListener                 net.Listener
 	RestConfig                  *rest.Config
-	CtrlMgrOptions              func(context.Context) *ctrl.Options
+	CtrlMgrOptions              func(context.Context) *manager.Options
 	ExtraManagerConfig          []func(mgr manager.Manager) error
 	ExtraRunnables              []func(ctx context.Context, agw *agwplugins.AgwCollections, s *apisettings.Settings) (bool, manager.Runnable)
 	KrtDebugger                 *krt.DebugHandler
@@ -132,7 +128,7 @@ func New(opts Options) (*setup, error) {
 
 	if s.RestConfig == nil {
 		var err error
-		s.RestConfig, err = ctrl.GetConfig()
+		s.RestConfig, err = kubeutils.GetRestConfig("")
 		if err != nil {
 			return nil, fmt.Errorf("failed to load Kubernetes config: %w", err)
 		}
@@ -145,26 +141,17 @@ func New(opts Options) (*setup, error) {
 		s.APIClient = apiClient
 	}
 
-	// Adjust leader election ID based on which controllers are enabled.
-	// This allows split helm charts to deploy separate controllers that don't compete for the same lease.
-	// When only one controller type is enabled, append a suffix to make the lease unique.
-	leaderElectionID := s.LeaderElectionID + "-agentgateway"
-	// If both are enabled, use the default ID (single controller handling both)
-
 	if s.CtrlMgrOptions == nil {
-		s.CtrlMgrOptions = func(ctx context.Context) *ctrl.Options {
-			return &ctrl.Options{
-				BaseContext:      func() context.Context { return ctx },
-				Scheme:           kube.IstioScheme,
-				PprofBindAddress: "",
-				// if you change the port here, also change the port "health" in the helmchart.
-				HealthProbeBindAddress: ":9093",
-				Metrics: metricsserver.Options{
-					BindAddress: ":9092",
-				},
+		s.CtrlMgrOptions = func(context.Context) *manager.Options {
+			return &manager.Options{
+				Scheme: apiclient.Registry.Scheme,
+				// Keep probe and metrics ports in sync with the controller Helm chart.
+				HealthProbeBindAddress:  ":9093",
+				MetricsBindAddress:      ":9092",
 				LeaderElectionNamespace: namespaces.GetPodNamespace(),
 				LeaderElection:          !s.GlobalSettings.DisableLeaderElection,
-				LeaderElectionID:        leaderElectionID,
+				LeaderElectionID:        s.LeaderElectionID + "-agentgateway",
+				EventSink:               apiclient.EventSink{Client: s.APIClient},
 			}
 		}
 	}
@@ -186,20 +173,23 @@ func New(opts Options) (*setup, error) {
 }
 
 func (s *setup) Start(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	slog.Info("starting agentgateway")
 
 	mgrOpts := s.CtrlMgrOptions(ctx)
 
 	metrics.SetRegistry(s.GlobalSettings.EnableBuiltinDefaultMetrics, nil)
-	metrics.SetActive(!(mgrOpts.Metrics.BindAddress == "" || mgrOpts.Metrics.BindAddress == "0"))
+	metrics.SetActive(mgrOpts.MetricsBindAddress != "" && mgrOpts.MetricsBindAddress != "0")
 
-	mgr, err := ctrl.NewManager(s.RestConfig, *mgrOpts)
+	mgr, err := manager.New(s.RestConfig, *mgrOpts)
 	if err != nil {
 		return err
 	}
 
 	authenticators := []security.Authenticator{
-		NewKubeJWTAuthenticator(s.APIClient.Kube()),
+		NewKubeJWTAuthenticator(s.APIClient),
 	}
 
 	// Create shared certificate watcher if TLS is enabled. This watcher is used by both the xDS server
@@ -429,30 +419,17 @@ func SetupLogging(levelStr string) error {
 	}
 	// set all loggers to the specified level
 	logging.Reset(level)
-	// set controller-runtime logger only once to avoid data races with concurrent readers
 	setLoggerOnce.Do(func() {
-		controllerLogger := logr.FromSlogHandler(logging.New("controller-runtime").Handler())
-		ctrl.SetLogger(controllerLogger)
+		klog.SetSlogLogger(logging.New("klog"))
 	})
 	if verbosity := strings.TrimSpace(os.Getenv(klogVerbosityEnv)); verbosity != "" {
 		v, err := strconv.Atoi(verbosity)
 		if err != nil || v < 0 {
 			return fmt.Errorf("%s must be a non-negative integer", klogVerbosityEnv)
 		}
-		istiolog.EnableKlogWithVerbosity(v)
-	}
-
-	istioLevel := istiolog.InfoLevel
-	switch level {
-	case logging.LevelTrace, slog.LevelDebug:
-		istioLevel = istiolog.DebugLevel
-	case slog.LevelWarn:
-		istioLevel = istiolog.WarnLevel
-	case slog.LevelError:
-		istioLevel = istiolog.ErrorLevel
-	}
-	if err := configureIstioLogging(istioLevel); err != nil {
-		return fmt.Errorf("configure Istio logging: %w", err)
+		var flags flag.FlagSet
+		klog.InitFlags(&flags)
+		return flags.Set("v", verbosity)
 	}
 	return nil
 }
@@ -470,7 +447,7 @@ func initDiscoveryNSFilter(
 	if err != nil {
 		return fmt.Errorf("error creating discovery namespace filter: %w", err)
 	}
-	kube.SetObjectFilter(cli.Core(), discoveryNamespacesFilter)
+	cli.SetObjectFilter(discoveryNamespacesFilter)
 	return nil
 }
 

@@ -17,9 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"istio.io/istio/pkg/test/util/assert"
-
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/requestutils/curl"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
 	testmatchers "github.com/agentgateway/agentgateway/controller/test/gomega/matchers"
 )

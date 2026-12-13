@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"istio.io/istio/pkg/kube/controllers"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/util/sets"
+	"github.com/agentgateway/krt"
+	"github.com/agentgateway/krt/controllers"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/remotehttp"
 	"github.com/agentgateway/agentgateway/controller/pkg/common"
 	"github.com/agentgateway/agentgateway/controller/pkg/logging"
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 )
 
 var logger = logging.New("jwks_store")

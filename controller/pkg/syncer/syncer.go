@@ -6,33 +6,32 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	securityclient "istio.io/client-go/pkg/apis/security/v1"
-	"istio.io/istio/pilot/pkg/model"
-	"istio.io/istio/pilot/pkg/serviceregistry/ambient"
-	"istio.io/istio/pkg/cluster"
-	"istio.io/istio/pkg/config/mesh"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/maps"
-	"istio.io/istio/pkg/ptr"
-	"istio.io/istio/pkg/slices"
-	"istio.io/istio/pkg/workloadapi"
+	"github.com/agentgateway/krt"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/cache"
-	"sigs.k8s.io/controller-runtime/pkg/manager"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/api"
+	"github.com/agentgateway/agentgateway/api/workloadapi"
 	agwir "github.com/agentgateway/agentgateway/controller/pkg/agentgateway/ir"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/plugins"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/translator"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/utils"
+	"github.com/agentgateway/agentgateway/controller/pkg/ambient"
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient"
+	"github.com/agentgateway/agentgateway/controller/pkg/cluster"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/mesh"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer"
 	"github.com/agentgateway/agentgateway/controller/pkg/logging"
+	"github.com/agentgateway/agentgateway/controller/pkg/manager"
+	"github.com/agentgateway/agentgateway/controller/pkg/maps"
+	"github.com/agentgateway/agentgateway/controller/pkg/model"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/krtutil"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
+	"github.com/agentgateway/agentgateway/controller/pkg/slices"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/krtxds"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/nack"
 	"github.com/agentgateway/agentgateway/controller/pkg/syncer/status"
@@ -933,15 +932,6 @@ func defaultBuildAddressCollections(cols *plugins.AgwCollections, krtopts krtuti
 		cols.Pods,
 		nodeLocality,
 		meshConfig,
-		// Authz/Authn are not use for agentgateway, ignore
-		krt.NewIndex(
-			krt.NewDisabledCollection[model.WorkloadAuthorization](krtopts.ToOptions("addresses/DisabledWorkloadAuthorization")...),
-			"byNS",
-			func(model.WorkloadAuthorization) []string { return nil },
-		),
-		krt.NewNamespaceIndex(
-			krt.NewDisabledCollection[*securityclient.PeerAuthentication](krtopts.ToOptions("addresses/DisabledPeerAuthentication")...),
-		),
 		waypoints,
 		services,
 		cols.WorkloadEntries,

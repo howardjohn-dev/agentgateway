@@ -1,6 +1,6 @@
 package krtutil
 
-import "istio.io/istio/pkg/kube/krt"
+import "github.com/agentgateway/krt"
 
 type KrtOptions struct {
 	Stop     <-chan struct{}

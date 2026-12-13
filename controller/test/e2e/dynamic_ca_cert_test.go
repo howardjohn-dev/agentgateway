@@ -14,11 +14,11 @@ import (
 	"time"
 
 	"github.com/onsi/gomega"
-	"istio.io/istio/pkg/test/util/retry"
 	"k8s.io/apimachinery/pkg/types"
 
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
 	"github.com/agentgateway/agentgateway/controller/test/gomega/matchers"
+	"github.com/agentgateway/agentgateway/controller/test/retry"
 )
 
 const dynamicCARootCAPEM = `-----BEGIN CERTIFICATE-----

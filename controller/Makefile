@@ -339,7 +339,6 @@ MOD_FILES := ../go.mod ../go.sum
 clean-gen:
 	rm -rf api/applyconfiguration
 	rm -rf pkg/generated/openapi
-	rm -rf pkg/client
 	rm -f install/helm/agentgateway-crds/files/crds/agentgateway.dev_*.yaml
 
 # Clean all stamp files to force regeneration
@@ -639,14 +638,14 @@ else
 	kubectl apply --kustomize "https://github.com/kubernetes-sigs/gateway-api-inference-extension/config/crd?ref=$(GIE_CRD_VERSION)"
 endif
 
-# Source the Istio CRDs from the vendored istio.io/istio module so the CRD
+# Source the Istio CRDs from the istio.io/api module so the CRD
 # version always matches the API version agentgateway is compiled against.
 # The controller consumes Istio's ambient collections (WorkloadEntry,
 # ServiceEntry, AuthorizationPolicy...) so these CRDs must exist for those
 # informers to receive objects.
 .PHONY: istio-crds
-istio-crds: ## Install Istio CRDs (WorkloadEntry, ServiceEntry, etc.) from the vendored istio module
-	kubectl apply --server-side -f "$$(go mod download -json istio.io/istio | awk -F'"' '/"Dir":/ {print $$4; exit}')/manifests/charts/base/files/crd-all.gen.yaml"
+istio-crds: ## Install Istio CRDs (WorkloadEntry, ServiceEntry, etc.) from istio.io/api
+	kubectl apply --server-side -f "$$(go mod download -json istio.io/api | awk -F'"' '/"Dir":/ {print $$4; exit}')/kubernetes/customresourcedefinitions.gen.yaml"
 
 .PHONY: metallb
 metallb: ## Install the MetalLB load balancer

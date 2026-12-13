@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/test/util/tmpl"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 )
 
 func TestAttachments(t *testing.T) {
@@ -125,8 +124,8 @@ spec:
 						if len(p) > 2 {
 							inp["sectionName"] = p[2]
 						}
-						res := tmpl.EvaluateOrFail(t, tm, inp)
-						vv := v.ValidateCustomResourceYAML(res, nil)
+						res := RenderTemplate(t, tm, inp)
+						vv := v.ValidateCustomResourceYAML(res)
 						assert.Equal(t, want, vv == nil, fmt.Sprintf("result: %v", vv))
 					})
 				}
@@ -178,7 +177,6 @@ spec:
 		t.Run(test.name, func(t *testing.T) {
 			err := validator.ValidateCustomResourceYAML(
 				fmt.Sprintf(policy, test.credential, test.second),
-				nil,
 			)
 			if test.wantError {
 				if err == nil || !strings.Contains(err.Error(), "managedIdentity supports exactly one scope") {

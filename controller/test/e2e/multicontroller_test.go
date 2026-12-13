@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"istio.io/istio/pkg/test/util/retry"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -19,6 +18,7 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/requestutils/curl"
 	e2e "github.com/agentgateway/agentgateway/controller/test/e2e"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
+	"github.com/agentgateway/agentgateway/controller/test/retry"
 	"github.com/agentgateway/agentgateway/controller/test/testutils"
 )
 
@@ -85,17 +85,16 @@ func TestMultipleControllers(tt *testing.T) {
 
 func applyWithoutResourceWait(t base.Test, manifest string) {
 	t.Helper()
-	err := t.TestInstallation.ClusterContext.Client.ApplyYAMLFiles("", manifest)
+	err := t.TestInstallation.ClusterContext.ApplyYAMLFiles(t.Ctx, manifest)
 	assert.NoError(t, err)
 	testutils.Cleanup(t, func() {
-		err := t.TestInstallation.ClusterContext.Client.DeleteYAMLFiles("", manifest)
-		assert.NoError(t, err)
+		t.Delete(manifest)
 	})
 }
 
 func primaryImageHelmArgs(t base.Test) []string {
 	t.Helper()
-	deployment, err := t.TestInstallation.ClusterContext.Client.Kube().AppsV1().Deployments(
+	deployment, err := t.TestInstallation.ClusterContext.Kube.AppsV1().Deployments(
 		t.TestInstallation.InstallNamespace,
 	).Get(t.Ctx, base.AgentgatewayControllerDeploymentName, metav1.GetOptions{})
 	if err != nil {
@@ -264,7 +263,7 @@ func assertRouteController(t base.Test, name, namespace, controllerName string) 
 func assertGatewayUsesControlPlane(t base.Test, name, namespace, controllerNamespace string) {
 	t.Helper()
 	retry.UntilSuccessOrFail(t, func() error {
-		deployment, err := t.TestInstallation.ClusterContext.Client.Kube().AppsV1().Deployments(namespace).Get(
+		deployment, err := t.TestInstallation.ClusterContext.Kube.AppsV1().Deployments(namespace).Get(
 			t.Ctx,
 			name,
 			metav1.GetOptions{},
@@ -291,7 +290,7 @@ func assertGatewayUsesControlPlane(t base.Test, name, namespace, controllerNames
 func assertGatewayNotProvisioned(t base.Test, name, namespace string) {
 	t.Helper()
 	assert.Never(t, func() bool {
-		_, err := t.TestInstallation.ClusterContext.Client.Kube().AppsV1().Deployments(namespace).Get(
+		_, err := t.TestInstallation.ClusterContext.Kube.AppsV1().Deployments(namespace).Get(
 			t.Ctx,
 			name,
 			metav1.GetOptions{},

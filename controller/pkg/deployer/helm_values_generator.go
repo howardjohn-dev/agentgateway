@@ -3,8 +3,8 @@ package deployer
 import (
 	"context"
 
+	client "github.com/agentgateway/krt/kube/object"
 	"k8s.io/client-go/tools/cache"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // Deployer uses HelmValueGenerator implementation to generate a set of helm values

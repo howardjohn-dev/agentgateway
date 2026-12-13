@@ -148,7 +148,7 @@ semconv-live-check:
 # Code generation for xds apis
 .PHONY: generate-apis
 generate-apis:
-	@PATH="./common/tools:$(PATH)" buf generate --path crates/protos/proto/resource.proto --path crates/protos/proto/ext_mcp.proto
+	@PATH="./tools:$(PATH)" buf generate --path crates/protos/proto/resource.proto --path crates/protos/proto/ext_mcp.proto --path crates/protos/proto/workload.proto
 
 .PHONY: run-validation-deps
 run-validation-deps:

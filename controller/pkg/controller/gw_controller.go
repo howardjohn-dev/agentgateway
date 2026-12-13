@@ -9,13 +9,10 @@ import (
 	"math"
 	"slices"
 
-	"istio.io/istio/pkg/config/schema/gvk"
-	"istio.io/istio/pkg/config/schema/gvr"
-	"istio.io/istio/pkg/kube"
-	"istio.io/istio/pkg/kube/controllers"
-	"istio.io/istio/pkg/kube/kclient"
-	"istio.io/istio/pkg/kube/krt"
-	"istio.io/istio/pkg/ptr"
+	"github.com/agentgateway/krt"
+	"github.com/agentgateway/krt/controllers"
+	"github.com/agentgateway/krt/kclient"
+	"github.com/agentgateway/krt/kube"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -26,16 +23,18 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/client-go/tools/cache"
 	utilretry "k8s.io/client-go/util/retry"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/manager"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	"github.com/agentgateway/agentgateway/controller/pkg/apiclient"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/schema/gvk"
+	"github.com/agentgateway/agentgateway/controller/pkg/config/schema/gvr"
 	"github.com/agentgateway/agentgateway/controller/pkg/deployer"
 	"github.com/agentgateway/agentgateway/controller/pkg/logging"
+	"github.com/agentgateway/agentgateway/controller/pkg/manager"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk"
 	"github.com/agentgateway/agentgateway/controller/pkg/pluginsdk/collections"
+	"github.com/agentgateway/agentgateway/controller/pkg/ptr"
 	"github.com/agentgateway/agentgateway/controller/pkg/reports"
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/kubeutils"
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
@@ -201,7 +200,7 @@ func NewGatewayReconciler(
 	}
 
 	// Add a handler to reconcile the parent Gateway when child objects (Deployment, DaemonSet, Service, etc.)
-	parentHandler := controllers.ObjectHandler(controllers.EnqueueForParentHandler(r.queue, gvk.KubernetesGateway))
+	parentHandler := controllers.ObjectHandler(controllers.EnqueueForParentHandler(r.queue, gvk.KubernetesGateway.Kubernetes()))
 	r.deploymentClient.AddEventHandler(parentHandler)
 	r.daemonSetClient.AddEventHandler(parentHandler)
 	r.svcAccountClient.AddEventHandler(parentHandler)
@@ -412,7 +411,7 @@ func (r *gatewayReconciler) Reconcile(req types.NamespacedName) (rErr error) {
 func (r *gatewayReconciler) updateStatus(gw *gwv1.Gateway, svcMeta *metav1.ObjectMeta) error {
 	var svc *corev1.Service
 	if svcMeta != nil {
-		svcnns := client.ObjectKey{
+		svcnns := types.NamespacedName{
 			Namespace: svcMeta.Namespace,
 			Name:      svcMeta.Name,
 		}
@@ -435,7 +434,7 @@ func (r *gatewayReconciler) updateStatus(gw *gwv1.Gateway, svcMeta *metav1.Objec
 
 	// update gateway addresses in the status
 	desiredAddresses := getDesiredAddresses(gw, svc)
-	return updateGatewayAddresses(r.gwClient, client.ObjectKeyFromObject(gw), desiredAddresses)
+	return updateGatewayAddresses(r.gwClient, kubeutils.NamespacedNameFrom(gw), desiredAddresses)
 }
 
 func getDesiredAddresses(gw *gwv1.Gateway, svc *corev1.Service) []gwv1.GatewayStatusAddress {
@@ -556,7 +555,7 @@ func updateGatewayAddresses(
 func (r *gatewayReconciler) updateGatewayStatusWithRetry(gw *gwv1.Gateway, condition metav1.Condition) error {
 	return updateGatewayStatusWithRetryFunc(
 		r.gwClient,
-		client.ObjectKeyFromObject(gw),
+		kubeutils.NamespacedNameFrom(gw),
 		func(latest *gwv1.Gateway) (gwv1.GatewayStatus, bool) {
 			newStatus := latest.Status.DeepCopy()
 			meta.SetStatusCondition(&newStatus.Conditions, condition)

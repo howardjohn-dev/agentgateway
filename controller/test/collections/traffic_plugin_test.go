@@ -1,0 +1,38 @@
+package collections
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/ir"
+	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/plugins"
+	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/testutils"
+	"github.com/agentgateway/agentgateway/controller/pkg/slices"
+)
+
+func TestTrafficPolicies(t *testing.T) {
+	policyTest(t, "trafficpolicy")
+}
+
+func TestBackendPolicies(t *testing.T) {
+	policyTest(t, "backendpolicy")
+}
+
+func TestFrontendPolicies(t *testing.T) {
+	policyTest(t, "frontendpolicy")
+}
+
+func policyTest(t *testing.T, folder string) {
+	t.Helper()
+	testutils.RunForDirectory(t, "../../pkg/agentgateway/plugins/testdata/"+folder, func(t *testing.T, ctx plugins.PolicyCtx) (any, []ir.AgwResource) {
+		sq, ri := testutils.Syncer(t, ctx, "AgentgatewayPolicy")
+		r := ri.Outputs.Resources.List()
+		r = slices.FilterInPlace(r, func(resource ir.AgwResource) bool {
+			x := ir.GetAgwResourceName(resource.Resource)
+			return strings.HasPrefix(x, "policy/")
+		})
+		return sq.Dump(), slices.SortBy(r, func(a ir.AgwResource) string {
+			return a.ResourceName()
+		})
+	})
+}

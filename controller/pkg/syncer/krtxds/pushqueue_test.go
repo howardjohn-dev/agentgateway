@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/util/sets"
+	"github.com/stretchr/testify/assert"
+
+	"github.com/agentgateway/agentgateway/controller/pkg/util/sets"
 )
 
 // Helper function to remove an item or timeout and return nil if there are no pending pushes
@@ -63,8 +64,7 @@ func ExpectDequeue(t *testing.T, p *PushQueue, expected *Connection) {
 func TestProxyQueue(t *testing.T) {
 	proxies := make([]*Connection, 0, 100)
 	for p := range 100 {
-		conn := &Connection{}
-		conn.SetID(fmt.Sprintf("proxy-%d", p))
+		conn := &Connection{id: fmt.Sprintf("proxy-%d", p)}
 		proxies = append(proxies, conn)
 	}
 
@@ -239,7 +239,7 @@ func TestProxyQueue(t *testing.T) {
 		p := NewPushQueue()
 		defer p.ShutDown()
 
-		key := func(p *Connection, eds string) string { return fmt.Sprintf("%s~%s", p.ID(), eds) }
+		key := func(p *Connection, eds string) string { return fmt.Sprintf("%s~%s", p.id, eds) }
 
 		// We will trigger many pushes for eds services to each proxy. In the end we will expect
 		// all of these to be dequeue, but order is not deterministic.
@@ -295,8 +295,7 @@ func TestProxyQueue(t *testing.T) {
 		p := NewPushQueue()
 		defer p.ShutDown()
 
-		con := &Connection{}
-		con.SetID("proxy-test")
+		con := &Connection{id: "proxy-test"}
 
 		// We will trigger many pushes for eds services to the proxy. In the end we will expect
 		// all of these to be dequeue, but order is deterministic.

@@ -15,16 +15,16 @@ import (
 	"testing"
 	"time"
 
-	"istio.io/istio/pkg/test/util/assert"
-	"istio.io/istio/pkg/test/util/retry"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/agentgateway/agentgateway/controller/pkg/utils/requestutils/curl"
+	"github.com/agentgateway/agentgateway/controller/test/assert"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/base"
 	"github.com/agentgateway/agentgateway/controller/test/e2e/testutils/assertions"
+	"github.com/agentgateway/agentgateway/controller/test/retry"
 )
 
 const (
@@ -62,19 +62,19 @@ func TestFrontendTLS(tt *testing.T) {
 		assertFailure(t, gateway, client2, client2Key, ca1)
 	})
 	t.Run("ClientCertValidationAllowInsecureFallback", func(t base.Test) {
-		assert.NoError(t, t.E2EClusterContext().Client.ApplyYAMLFiles("", manifest("frontendtls", "gateway-ca1-with-insecure-fallback.yaml")))
+		assert.NoError(t, t.E2EClusterContext().ApplyYAMLFiles(t.Ctx, manifest("frontendtls", "gateway-ca1-with-insecure-fallback.yaml")))
 		gateway := gateway(t)
 		assertSuccess(t, gateway, client1, client1Key, ca1)
 		assertSuccess(t, gateway, client2, client2Key, ca1)
 	})
 	t.Run("ClientCertValidationWithMultipleCAs", func(t base.Test) {
-		assert.NoError(t, t.E2EClusterContext().Client.ApplyYAMLFiles("", manifest("frontendtls", "gateway-ca1-ca2.yaml")))
+		assert.NoError(t, t.E2EClusterContext().ApplyYAMLFiles(t.Ctx, manifest("frontendtls", "gateway-ca1-ca2.yaml")))
 		gateway := gateway(t)
 		assertSuccess(t, gateway, client1, client1Key, ca1)
 		assertSuccess(t, gateway, client2, client2Key, ca1)
 	})
 	t.Run("ClientCertValidationWithSomeCARefsInvalid", func(t base.Test) {
-		assert.NoError(t, t.E2EClusterContext().Client.ApplyYAMLFiles("", manifest("frontendtls", "gateway-ca1-invalid1.yaml")))
+		assert.NoError(t, t.E2EClusterContext().ApplyYAMLFiles(t.Ctx, manifest("frontendtls", "gateway-ca1-invalid1.yaml")))
 		gateway := gateway(t)
 		assertListenerConditions(t, map[gwv1.ListenerConditionType]metav1.ConditionStatus{
 			gwv1.ListenerConditionAccepted:     metav1.ConditionTrue,
@@ -85,7 +85,7 @@ func TestFrontendTLS(tt *testing.T) {
 		assertFailure(t, gateway, client2, client2Key, ca1)
 	})
 	t.Run("ClientCertValidationWithAllCARefsInvalid", func(t base.Test) {
-		assert.NoError(t, t.E2EClusterContext().Client.ApplyYAMLFiles("", manifest("frontendtls", "gateway-invalid1-invalid2.yaml")))
+		assert.NoError(t, t.E2EClusterContext().ApplyYAMLFiles(t.Ctx, manifest("frontendtls", "gateway-invalid1-invalid2.yaml")))
 		assertListenerConditions(t, map[gwv1.ListenerConditionType]metav1.ConditionStatus{
 			gwv1.ListenerConditionAccepted:     metav1.ConditionFalse,
 			gwv1.ListenerConditionProgrammed:   metav1.ConditionFalse,
