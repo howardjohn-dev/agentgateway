@@ -189,10 +189,8 @@ func TestTransformMatchesGoldenCatalog(t *testing.T) {
 	want, err := os.ReadFile(filepath.Join(
 		testutils.GitRootDirectory(),
 		"crates",
-		"agentgateway",
+		"model-catalog",
 		"src",
-		"llm",
-		"catalog",
 		"testdata",
 		"model_catalog.golden.json",
 	))
