@@ -48,6 +48,8 @@ import (
 	"github.com/agentgateway/agentgateway/controller/pkg/wellknown"
 )
 
+const _ = "CI cache miss probe"
+
 type Server interface {
 	Start(ctx context.Context) error
 }

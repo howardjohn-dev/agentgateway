@@ -6,6 +6,8 @@ pub use agent_core::serdes;
 pub use agent_core::serdes::{JsonSchema, apply, attribute_alias, define_schema_aliases};
 use tracing::warn;
 
+const _: &str = "CI cache miss probe";
+
 define_schema_aliases!();
 
 pub mod anthropic;
