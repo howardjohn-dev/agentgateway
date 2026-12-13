@@ -1,6 +1,7 @@
 //! Listener lifecycle, route selection, and HTTP request handling.
 
 #![allow(clippy::result_large_err)]
+#![cfg_attr(all(test, target_os = "macos"), allow(linker_messages))]
 
 mod gateway;
 mod httpproxy;
