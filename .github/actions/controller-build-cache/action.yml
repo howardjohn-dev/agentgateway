@@ -56,4 +56,4 @@ runs:
       key: ${{ github.repository }}-go-mod-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}
       path: ${{ steps.go-env.outputs.modcache }}
       # PRs reuse the default branch's modules, but only postsubmit updates them.
-      commit: ${{ env.PRESUBMIT == 'false' && 'on-change' || 'false' }}
+      commit: ${{ github.event_name == 'push' && 'on-change' || 'false' }}
